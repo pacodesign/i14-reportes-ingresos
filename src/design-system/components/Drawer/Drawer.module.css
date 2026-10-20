@@ -1,0 +1,20 @@
+.drawer {
+  margin: 0;
+  padding: 0;
+  border: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(320px, calc(100vw - 56px));
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+.drawer::backdrop { background: rgb(from var(--md-sys-color-scrim) r g b / 0.32); }
+.drawer[open] { animation: slide var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized-decelerate); }
+.surface {
+  height: 100%;
+  overflow: auto;
+  padding: var(--ds-space-3);
+  border-radius: 0 var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large) 0;
+  background: var(--md-sys-color-surface-container-low);
+}
+@keyframes slide { from { transform: translateX(-100%); } }

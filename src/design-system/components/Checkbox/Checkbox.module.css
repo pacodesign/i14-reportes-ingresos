@@ -1,0 +1,62 @@
+.root {
+  --_accent: var(--md-sys-color-primary);
+  --_on-accent: var(--md-sys-color-on-primary);
+  --_border: var(--md-sys-color-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  cursor: pointer;
+  font: var(--md-sys-typescale-body-large);
+  letter-spacing: var(--md-sys-typescale-body-large-tracking);
+  color: var(--md-sys-color-on-surface);
+}
+.error { --_accent: var(--md-sys-color-error); --_on-accent: var(--md-sys-color-on-error); --_border: var(--md-sys-color-error); }
+
+.target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-full);
+  color: var(--md-sys-color-on-surface);
+  flex-shrink: 0;
+}
+.target:has(.input:checked), .target:has(.input:indeterminate) { color: var(--_accent); }
+.target:has(.input:focus-visible)::after { opacity: var(--md-sys-state-focus-opacity); }
+.target:has(.input:focus-visible) { outline: var(--md-sys-state-focus-indicator-thickness) solid var(--md-sys-color-secondary); }
+
+.input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.box {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--_border);
+  border-radius: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard), border-color var(--md-sys-motion-duration-short3);
+}
+.mark {
+  color: var(--_on-accent);
+  transform: scale(0);
+  transition: transform var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-emphasized-decelerate);
+  font-variation-settings: 'FILL' 0, 'wght' 600, 'GRAD' 0, 'opsz' 20;
+}
+.input:checked + .box, .input:indeterminate + .box { background: var(--_accent); border-color: var(--_accent); }
+.input:checked + .box .mark, .input:indeterminate + .box .mark { transform: scale(1); }
+
+.disabled { cursor: default; color: rgb(from var(--md-sys-color-on-surface) r g b / 0.38); }
+.disabled .box { border-color: rgb(from var(--md-sys-color-on-surface) r g b / 0.38); }
+.disabled .input:checked + .box, .disabled .input:indeterminate + .box { background: rgb(from var(--md-sys-color-on-surface) r g b / 0.38); border-color: transparent; }
+.disabled .mark { color: var(--md-sys-color-surface); }
+.disabled .target::after { display: none; }
+
+.label { padding-inline-end: var(--ds-space-2); }

@@ -1,0 +1,13 @@
+.inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  margin: 0;
+  font: var(--md-sys-typescale-body-small);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+}
+.inline > span:first-child { margin-top: -1px; }
+.bloqueo { color: var(--md-sys-color-error); }
+.advertencia { color: var(--md-sys-color-on-warning-container); }
+.informacion { color: var(--md-sys-color-on-surface-variant); }
+.advertencia > span:first-child { color: var(--md-sys-color-warning); }

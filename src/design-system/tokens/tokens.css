@@ -1,0 +1,172 @@
+/*
+ * Tokens de sistema no cromáticos (Material 3).
+ * El color se inyecta en runtime desde theme/brand.config.ts → --md-sys-color-*.
+ */
+:root {
+  /* ---------- Tipografía ---------- */
+  /* Outfit (geométrica, variable 300–700). Fallback del sistema mientras carga. */
+  --md-ref-typeface-brand: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --md-ref-typeface-plain: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --md-ref-typeface-mono: ui-monospace, 'SF Mono', 'Roboto Mono', Menlo, monospace;
+  --md-ref-weight-regular: 400;
+  --md-ref-weight-medium: 500;
+  --md-ref-weight-semibold: 600; /* énfasis de títulos de sección y de tarjeta */
+  --md-ref-weight-bold: 700;
+
+  /* font: <weight> <size>/<line-height> <family>  ·  tracking aparte */
+  --md-sys-typescale-display-large: 400 57px/64px var(--md-ref-typeface-brand);
+  --md-sys-typescale-display-large-tracking: -0.25px;
+  --md-sys-typescale-display-medium: 400 45px/52px var(--md-ref-typeface-brand);
+  --md-sys-typescale-display-medium-tracking: 0;
+  --md-sys-typescale-display-small: 400 36px/44px var(--md-ref-typeface-brand);
+  --md-sys-typescale-display-small-tracking: 0;
+  --md-sys-typescale-headline-large: 400 32px/40px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-large-tracking: 0;
+  --md-sys-typescale-headline-medium: 400 28px/36px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-medium-tracking: 0;
+  --md-sys-typescale-headline-small: 400 24px/32px var(--md-ref-typeface-brand);
+  --md-sys-typescale-headline-small-tracking: 0;
+  --md-sys-typescale-title-large: 400 22px/28px var(--md-ref-typeface-brand);
+  --md-sys-typescale-title-large-tracking: 0;
+  --md-sys-typescale-title-medium: 500 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-medium-tracking: 0.15px;
+  --md-sys-typescale-title-small: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-title-small-tracking: 0.1px;
+  --md-sys-typescale-body-large: 400 16px/24px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-large-tracking: 0.5px;
+  --md-sys-typescale-body-medium: 400 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-medium-tracking: 0.25px;
+  --md-sys-typescale-body-small: 400 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-body-small-tracking: 0.4px;
+  --md-sys-typescale-label-large: 500 14px/20px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-large-tracking: 0.1px;
+  --md-sys-typescale-label-medium: 500 12px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-medium-tracking: 0.5px;
+  --md-sys-typescale-label-small: 500 11px/16px var(--md-ref-typeface-plain);
+  --md-sys-typescale-label-small-tracking: 0.5px;
+
+  /* ---------- Forma (corner radius) ---------- */
+  --md-sys-shape-corner-none: 0;
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-large-increased: 20px; /* M3 Expressive */
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* ---------- Contenedores (lenguaje bento) ---------- */
+  /* Nivel 0 · lienzo: fondo de página, sin borde ni radio. */
+  /* Gris muy claro (≈ N97, entre N96 y N98) que aún se distingue del blanco de los tiles (N100). */
+  --ds-color-canvas: color-mix(in oklab, var(--md-sys-color-surface-container-low), var(--md-sys-color-surface));
+  /* Nivel 1 · tile: bloque bento que delimita una región de contenido. */
+  --ds-color-tile: var(--md-sys-color-surface-container-lowest);
+  --ds-color-tile-tonal: var(--md-sys-color-surface-container-high);
+  --ds-container-radius: var(--md-sys-shape-corner-large-increased);   /* 20px · tile */
+  --ds-container-radius-nested: var(--md-sys-shape-corner-medium);     /* 12px · nivel 2 dentro de tile */
+  --ds-container-gap: 16px;      /* separación entre tiles (uniforme siempre) */
+  --ds-container-padding: 24px;  /* padding interno del tile */
+  --ds-container-padding-dense: 16px;
+  --ds-container-header-gap: 16px; /* entre header del tile y su contenido */
+
+  /* ---------- Elevación (sombras M3, color de sombra del tema) ---------- */
+  --md-sys-elevation-level0: none;
+  --md-sys-elevation-level1: 0 1px 2px 0 rgb(from var(--md-sys-color-shadow) r g b / 0.3), 0 1px 3px 1px rgb(from var(--md-sys-color-shadow) r g b / 0.15);
+  --md-sys-elevation-level2: 0 1px 2px 0 rgb(from var(--md-sys-color-shadow) r g b / 0.3), 0 2px 6px 2px rgb(from var(--md-sys-color-shadow) r g b / 0.15);
+  --md-sys-elevation-level3: 0 1px 3px 0 rgb(from var(--md-sys-color-shadow) r g b / 0.3), 0 4px 8px 3px rgb(from var(--md-sys-color-shadow) r g b / 0.15);
+  --md-sys-elevation-level4: 0 2px 3px 0 rgb(from var(--md-sys-color-shadow) r g b / 0.3), 0 6px 10px 4px rgb(from var(--md-sys-color-shadow) r g b / 0.15);
+  --md-sys-elevation-level5: 0 4px 4px 0 rgb(from var(--md-sys-color-shadow) r g b / 0.3), 0 8px 12px 6px rgb(from var(--md-sys-color-shadow) r g b / 0.15);
+
+  /* ---------- Capas de estado ---------- */
+  --md-sys-state-hover-opacity: 0.08;
+  --md-sys-state-focus-opacity: 0.1;
+  --md-sys-state-pressed-opacity: 0.1;
+  --md-sys-state-dragged-opacity: 0.16;
+  --md-sys-state-disabled-content-opacity: 0.38;
+  --md-sys-state-disabled-container-opacity: 0.12;
+  --md-sys-state-focus-indicator-thickness: 3px;
+  --md-sys-state-focus-indicator-outer-offset: 2px;
+
+  /* ---------- Movimiento ---------- */
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-duration-short1: 50ms;
+  --md-sys-motion-duration-short2: 100ms;
+  --md-sys-motion-duration-short3: 150ms;
+  --md-sys-motion-duration-short4: 200ms;
+  --md-sys-motion-duration-medium1: 250ms;
+  --md-sys-motion-duration-medium2: 300ms;
+  --md-sys-motion-duration-medium3: 350ms;
+  --md-sys-motion-duration-medium4: 400ms;
+  --md-sys-motion-duration-long1: 450ms;
+  --md-sys-motion-duration-long2: 500ms;
+
+  /* ---------- Espaciado (rejilla de 4px) ---------- */
+  --ds-space-0: 0;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+  --ds-space-16: 64px;
+
+  /* ---------- Layout (window size classes M3) ---------- */
+  --ds-layout-margin-compact: 16px;   /* < 600px */
+  --ds-layout-margin-medium: 24px;    /* 600–839px */
+  --ds-layout-margin-expanded: 24px;  /* ≥ 840px */
+  --ds-layout-max-width: 1280px;
+  --ds-layout-pane-gap: 24px;
+
+  /* ---------- Z-index ---------- */
+  --ds-z-app-bar: 100;
+  --ds-z-drawer: 200;
+  --ds-z-dialog: 300;
+  --ds-z-snackbar: 400;
+  --ds-z-tooltip: 500;
+}
+
+/* Contenedores en oscuro: el tile sube de tono sobre el lienzo (en M3 oscuro "más alto" = más claro). */
+:root[data-theme='dark'] {
+  --ds-color-canvas: var(--md-sys-color-surface);
+  --ds-color-tile: var(--md-sys-color-surface-container);
+  --ds-color-tile-tonal: var(--md-sys-color-surface-container-highest);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --ds-color-canvas: var(--md-sys-color-surface);
+    --ds-color-tile: var(--md-sys-color-surface-container);
+    --ds-color-tile-tonal: var(--md-sys-color-surface-container-highest);
+  }
+}
+
+/* Compact (< 600px): bento más apretado. */
+@media (max-width: 599px) {
+  :root {
+    --ds-container-gap: 12px;
+    --ds-container-padding: 16px;
+    --ds-container-radius: var(--md-sys-shape-corner-large);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --md-sys-motion-duration-short1: 0ms;
+    --md-sys-motion-duration-short2: 0ms;
+    --md-sys-motion-duration-short3: 0ms;
+    --md-sys-motion-duration-short4: 0ms;
+    --md-sys-motion-duration-medium1: 0ms;
+    --md-sys-motion-duration-medium2: 0ms;
+    --md-sys-motion-duration-medium3: 0ms;
+    --md-sys-motion-duration-medium4: 0ms;
+    --md-sys-motion-duration-long1: 0ms;
+    --md-sys-motion-duration-long2: 0ms;
+  }
+}

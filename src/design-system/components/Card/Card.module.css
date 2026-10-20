@@ -1,0 +1,20 @@
+.card {
+  display: block;
+  border-radius: var(--ds-container-radius-nested);
+  color: var(--md-sys-color-on-surface);
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  border: none;
+  overflow: hidden;
+  transition: box-shadow var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+.padded { padding: var(--ds-space-4); }
+
+.elevated { background: var(--ds-color-tile); box-shadow: var(--md-sys-elevation-level1); }
+.filled { background: var(--md-sys-color-surface-container-highest); }
+.outlined { background: var(--ds-color-tile); border: 1px solid var(--md-sys-color-outline-variant); }
+
+.interactive { cursor: pointer; width: 100%; }
+.interactive.elevated:hover { box-shadow: var(--md-sys-elevation-level2); }
+.interactive.filled:hover, .interactive.outlined:hover { box-shadow: var(--md-sys-elevation-level1); }

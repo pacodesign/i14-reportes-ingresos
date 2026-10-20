@@ -1,0 +1,39 @@
+/*
+ * Capa de estado M3 reutilizable.
+ * Uso: añadir la clase `ds-state-layer` al elemento interactivo (position: relative).
+ * El color de la capa es `currentColor` (el color del contenido), como dicta M3.
+ */
+.ds-state-layer {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ds-state-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ds-state-layer-color, currentColor);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+}
+
+.ds-state-layer:hover::after {
+  opacity: var(--md-sys-state-hover-opacity);
+}
+
+.ds-state-layer:focus-visible::after {
+  opacity: var(--md-sys-state-focus-opacity);
+}
+
+.ds-state-layer:active::after {
+  opacity: var(--md-sys-state-pressed-opacity);
+}
+
+.ds-state-layer:disabled::after,
+.ds-state-layer[aria-disabled='true']::after {
+  opacity: 0;
+}

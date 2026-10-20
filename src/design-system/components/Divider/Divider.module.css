@@ -1,0 +1,11 @@
+.divider {
+  border: none;
+  margin: 0;
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+  flex-shrink: 0;
+}
+.vertical { width: 1px; height: auto; align-self: stretch; }
+.inset-start { margin-inline-start: 16px; }
+.inset-middle { margin-inline: 16px; }
+.vertical.inset-middle { margin-inline: 0; margin-block: 8px; }

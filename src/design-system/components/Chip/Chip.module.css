@@ -1,0 +1,62 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-large);
+  letter-spacing: var(--md-sys-typescale-label-large-tracking);
+  overflow: hidden;
+  vertical-align: middle;
+  transition: background-color var(--md-sys-motion-duration-short4), box-shadow var(--md-sys-motion-duration-short4);
+}
+.assist { color: var(--md-sys-color-on-surface); }
+.assist .icon { color: var(--md-sys-color-primary); }
+
+.action {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  height: 100%;
+  padding-inline: 16px;
+  cursor: pointer;
+  border-radius: inherit;
+}
+.hasLeading { padding-inline-start: 8px; }
+.input .action:has(+ .remove) { padding-inline-end: 4px; }
+.action:focus-visible { outline: var(--md-sys-state-focus-indicator-thickness) solid var(--md-sys-color-secondary); outline-offset: -3px; }
+
+.remove {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-inline-end: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  cursor: pointer;
+}
+
+/* Seleccionado: indicador neutro-primario (ver regla "secondary es acento" en DESIGN_SYSTEM.md) */
+.selected {
+  border-color: transparent;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.elevated {
+  border-color: transparent;
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: var(--md-sys-elevation-level1);
+}
+
+.disabled {
+  pointer-events: none;
+  color: rgb(from var(--md-sys-color-on-surface) r g b / 0.38);
+  border-color: rgb(from var(--md-sys-color-on-surface) r g b / 0.12);
+}
+.disabled .icon { color: inherit; }

@@ -1,0 +1,19 @@
+.wrapper { position: relative; display: inline-flex; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+  border-radius: var(--md-sys-shape-corner-full);
+  font: var(--md-sys-typescale-label-small);
+  letter-spacing: var(--md-sys-typescale-label-small-tracking);
+  white-space: nowrap;
+}
+.small { width: 6px; height: 6px; }
+.large { min-width: 16px; height: 16px; padding-inline: 4px; }
+
+.anchored { position: absolute; }
+.anchored.small { top: 0; inset-inline-end: 0; }
+.anchored.large { top: -2px; inset-inline-start: calc(100% - 12px); }

@@ -1,0 +1,4 @@
+/* Punto de entrada de estilos del design system. Importar UNA vez en main.tsx. */
+@import './tokens/tokens.css';
+@import './tokens/base.css';
+@import './tokens/state-layer.css';

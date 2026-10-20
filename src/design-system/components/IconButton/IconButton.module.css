@@ -1,0 +1,43 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--_size);
+  height: var(--_size);
+  padding: 0;
+  border: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: background-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.small  { --_size: 32px; }
+.medium { --_size: 40px; }
+.large  { --_size: 56px; }
+
+.standard.selected { color: var(--md-sys-color-primary); }
+
+.filled { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.filled.toggle:not(.selected) { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-primary); }
+
+.tonal { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.tonal.toggle:not(.selected) { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+
+.outlined { border: 1px solid var(--md-sys-color-outline-variant); }
+.outlined.selected { border: none; background: var(--md-sys-color-inverse-surface); color: var(--md-sys-color-inverse-on-surface); }
+
+.iconButton:disabled {
+  cursor: default;
+  pointer-events: none;
+  color: rgb(from var(--md-sys-color-on-surface) r g b / var(--md-sys-state-disabled-content-opacity));
+}
+.filled:disabled, .tonal:disabled {
+  background: rgb(from var(--md-sys-color-on-surface) r g b / var(--md-sys-state-disabled-container-opacity));
+}
+.outlined:disabled {
+  border-color: rgb(from var(--md-sys-color-on-surface) r g b / var(--md-sys-state-disabled-container-opacity));
+}

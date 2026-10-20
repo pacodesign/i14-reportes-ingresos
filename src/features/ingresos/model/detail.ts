@@ -1,0 +1,64 @@
+import { factsFor, findLine, resolveScope, buildComparativo, type Measure } from './comparativo';
+import { sumCalcs, ok, toCents } from './calc';
+import type { Calc, ComparativoQuery, ComparisonRow, Dataset } from './types';
+
+export type ColumnId = Measure | 'diffPrior' | 'pctPrior' | 'diffEstimate' | 'pctEstimate';
+
+export interface CompositionItem {
+  id: string;
+  label: string;
+  /** Clave sintética (solo en hojas del clasificador). */
+  key?: string;
+  value: Calc;
+}
+
+export interface CellDetail {
+  row: ComparisonRow;
+  column: ColumnId;
+  value: Calc;
+  /** Desglose de una medida base; Σ items = value cuando todos son determinables. */
+  composition: CompositionItem[];
+  compositionLevel: 'linea' | 'concepto' | null;
+  /** Operandos de una diferencia o porcentaje. */
+  operands?: { actual: Calc; base: Calc; baseLabel: Measure };
+  /** Procedencia sintética (movimientos de ejemplo). */
+  records?: { count: number; sample: string[] };
+}
+
+const isMeasure = (c: ColumnId): c is Measure => c === 'priorYear' || c === 'estimated' || c === 'actual';
+
+/** Detalle de una celda del comparativo, calculado con las MISMAS funciones que la tabla. */
+export function cellDetail(ds: Dataset, q: ComparativoQuery, lineId: string, column: ColumnId): CellDetail {
+  const comp = buildComparativo(ds, q);
+  const row = comp.rows.find((r) => r.lineId === lineId)!;
+  const line = findLine(ds.structure, lineId)!;
+  const value = row[column];
+
+  if (!isMeasure(column)) {
+    const baseLabel: Measure = column === 'diffPrior' || column === 'pctPrior' ? 'priorYear' : 'estimated';
+    return { row, column, value, composition: [], compositionLevel: null, operands: { actual: row.actual, base: row[baseLabel], baseLabel } };
+  }
+
+  if (line.children?.length) {
+    const byId = new Map(comp.rows.map((r) => [r.lineId, r]));
+    return {
+      row, column, value, compositionLevel: 'linea',
+      composition: line.children.map((c) => ({ id: c.id, label: c.label, value: byId.get(c.id)![column] })),
+    };
+  }
+
+  // Hoja (clase): desglose por concepto del clasificador a partir de los hechos sintéticos.
+  if (value.value === null) return { row, column, value, composition: [], compositionLevel: 'concepto' };
+  const scope = resolveScope(ds, q);
+  const facts = factsFor(ds, line, column, q, scope);
+  const concepts = ds.classification.filter((n) => n.level === 'concepto' && n.parentId === line.classificationPrefix);
+  const composition = concepts.map((c) => {
+    const own = facts.filter((f) => f.classificationId.startsWith(`${c.id}.`));
+    return { id: c.id, label: c.label, key: c.fullKey, value: own.length ? ok(toCents(own.reduce((a, f) => a + f.amount, 0))) : sumCalcs([]) };
+  });
+  const records = column === 'estimated' ? undefined : {
+    count: facts.length,
+    sample: (facts as Array<{ sourceRecordId?: string }>).map((f) => f.sourceRecordId!).slice(0, 3),
+  };
+  return { row, column, value, composition, compositionLevel: 'concepto', records };
+}

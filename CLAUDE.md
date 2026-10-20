@@ -1,0 +1,36 @@
+# I-14 · Reportes Ejecutivos de Ingresos (prototipo)
+
+Capa web satélite para consultar, comparar y explorar ingresos de SIAF/PIVOT (DGI). **Prototipo con datos sintéticos**: sin backend, sin autenticación, no modifica SIAF. Especificación vigente: `I14_guia_prototipado_por_fases_v0.2.md` (la v0.1 queda como histórico). Análisis de fuentes reales y matriz de mapeo: `docs/F2_analisis_fuentes_y_plan.md`. Cliente: SAFIN · Gobierno del Estado de Campeche (DGI). Supuestos y pendientes de validación: `ASSUMPTIONS.md`.
+
+React 19 + Vite + TypeScript (pnpm). Design system propio basado en Material 3, heredado de SMA Residuos (`DESIGN_SYSTEM.md`).
+
+## Comandos
+- `pnpm dev` — servidor de desarrollo (`/` → `/resumen`; catálogo visual en `/ui-kit`)
+- `pnpm build` — typecheck + build
+- `pnpm typecheck`
+- `pnpm test` — pruebas unitarias (Vitest) de cálculos, agregación, filtros, exploración, actualización y exportación
+- `pnpm test:e2e` — build + pruebas en navegador de las 5 fases (Playwright + axe, `e2e/`); resultados en `e2e/results/latest.json`. Matriz de aceptación: `docs/F5_matriz_aceptacion.md`
+
+## Metodología (guía §7)
+- Implementar **exclusivamente la fase solicitada**. Antes: plan con alcance, archivos, criterios de aceptación y supuestos. Después: qué funciona, qué es simulado y qué requiere validación. No avanzar de fase sin pedirlo.
+- Fases: 1 Shell ✅ · 2 Comparativo ✅ · 3 Resumen ✅ · 4 Exploración ✅ · 5 Actualización y validación integral ✅.
+
+## Estructura
+- `src/design-system/` — UI Kit (tokens, tema, componentes genéricos). Sin lógica de negocio. Import: `@ds/index`.
+- `src/features/<feature>/` — dominio: `model/` (tipos y funciones puras), `data/` (datasets sintéticos con `mock: true`), `components/`, hooks/servicios cuando existan.
+  - `features/filters/` — filtros globales (ejercicio, periodo, rubro, delegación). `FiltersProvider` + `useGlobalFilters()`; la URL es la fuente (`?ejercicio=&periodo=&rubro=&geo=&vista=`). Periodos derivados de la cobertura del dataset. La vista mensual/acumulada también es global.
+  - `features/ingresos/` — dominio del comparativo: `model/types.ts` (contrato del prototipo), `model/calc.ts` (fórmulas puras), `model/comparativo.ts` (`buildComparativo`: filas con subtotales), `model/detail.ts` (detalle de cifra), `model/resumen.ts` (`buildResumen`: KPI y desglose derivados de `buildComparativo` + avances), `model/explorar.ts` (`buildExploration`: nodo del clasificador, desglose por delegación, movimientos, equivalencias con el comparativo), `model/format.ts` (formatos, N/D, encabezados), `data/structure.ts` (jerarquía ejecutiva) + `data/dataset.ts` (dataset base sintético, semilla fija, y `sourcePool`: fuente simulada para la actualización), `DatasetProvider` (`useDataset()`: **fuente única vigente** = base + periodos procesados en la sesión), `model/actualizacion.ts` (procesamiento simulado, comprobaciones, orden de periodos), `export/exportXlsx.ts` (XLSX con ExcelJS, carga diferida), `components/`. **Toda pantalla obtiene el dataset con `useDataset()` (nunca importando `dataset` directamente) y usa estas mismas funciones; nunca recalcula importes por su cuenta.**
+- `src/pages/<sección>/` — composición por ruta (solo layout). `src/app/` — `AppShell` (barra, navegación, filtros globales), `PageHeader`, `navigation.ts`, `RootLayout`.
+- Rutas: `/resumen`, `/comparativo` (`?celda=` resalta una cifra), `/explorar` (`?nodo=` · `raiz`, `?desglose=delegacion`, `?desde=`), `/actualizar`, `/ui-kit`; `/` → `/resumen`; desconocidas → 404 dentro del shell.
+
+## Reglas obligatorias
+- **Toda pantalla se construye con componentes de `@ds/index`.** CSS de página solo para layout. Pantalla = `PageHeader` sobre el lienzo + `BentoGrid` con `Tile`s (DESIGN_SYSTEM.md §4, §11).
+- **Nunca hex ni colores directos.** Solo `var(--md-sys-color-*)` y tokens `--md-sys-*` / `--ds-*`. Color en `src/design-system/theme/brand.config.ts` (paleta guinda provisional, ver ASSUMPTIONS S-01).
+- Componente faltante → `src/design-system/components/<Nombre>/` (`.tsx` + `.module.css`), export en `index.ts`, demo en `src/pages/UIKit/sections.tsx` y entrada + changelog en `DESIGN_SYSTEM.md`.
+- **Datos:** un único dataset sintético para todas las vistas y exportaciones. Etiquetar como demostración; nunca inventar catálogos oficiales, fórmulas DGI ni integraciones. Ausente → "Sin información"; división entre cero → "N/D" (nunca 0).
+- Cálculos en funciones puras de `features/ingresos/model/`, nunca en componentes, con prueba unitaria. Fórmulas documentadas en `ASSUMPTIONS.md` como demostrativas.
+- **Nunca copiar importes reales** de los archivos de referencia (`../Documentción Compartida/`) al código o la documentación: solo estructura.
+- Filtros: leer/escribir siempre con `useGlobalFilters()`; no duplicar estado de filtros en páginas.
+- Comprobar claro y oscuro, 1440px (desktop-first), < 1024px (Drawer) y 360px sin scroll horizontal. WCAG 2.1 AA (axe). Un solo h1 por página; `usePageTitle` en cada página.
+- Fuera del MVP (no construir): sustituir SIAF, editar registros, alertas, predicción, workflows, notificaciones, administración de reglas.
+- Textos de interfaz en español (México).

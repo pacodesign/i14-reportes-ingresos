@@ -1,0 +1,29 @@
+.popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: var(--ds-z-drawer);
+  max-width: calc(100vw - 16px);
+  max-height: min(70dvh, 560px);
+  overflow: auto;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  text-shadow: none;
+  box-shadow: var(--md-sys-elevation-level2);
+  animation: enter var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized-decelerate);
+}
+.start { left: 0; }
+.end { right: 0; }
+@keyframes enter { from { opacity: 0; transform: translateY(-4px); } }
+
+/* Compact: hoja a lo ancho bajo la app bar (nunca fuera de pantalla). */
+@media (max-width: 599px) {
+  .popover {
+    position: fixed;
+    top: 68px;
+    left: var(--ds-space-2);
+    right: var(--ds-space-2);
+    width: auto !important;
+    max-width: none;
+  }
+}

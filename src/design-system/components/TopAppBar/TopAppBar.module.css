@@ -1,0 +1,41 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  height: 64px;
+  padding-inline: var(--ds-space-1);
+  background: var(--ds-color-canvas);
+  color: var(--md-sys-color-on-surface);
+  transition: background-color var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-standard);
+}
+.sticky { position: sticky; top: 0; z-index: var(--ds-z-app-bar); }
+.scrolled { background: var(--md-sys-color-surface-container); }
+
+.navigation, .actions { display: flex; align-items: center; color: var(--md-sys-color-on-surface-variant); }
+.navigation:empty { width: 12px; }
+.actions { margin-inline-start: auto; }
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-inline: var(--ds-space-1);
+  font: var(--md-sys-typescale-title-large);
+  letter-spacing: var(--md-sys-typescale-title-large-tracking);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.center .title { text-align: center; }
+.center .navigation, .center .actions { flex: 0 0 auto; min-width: 48px; }
+
+/* ---------- Superpuesta a una imagen ---------- */
+.overlay {
+  --_on-overlay: var(--md-ref-palette-neutral100);
+  background: transparent;
+  color: var(--_on-overlay);
+  text-shadow: 0 1px 8px rgb(from var(--md-sys-color-scrim) r g b / 0.35);
+}
+/* Todos los controles de la barra en claro (más específico que el color propio de Button/IconButton). */
+.overlay :is(a, button):not([data-ds-popover] *), .overlay .navigation, .overlay .actions { color: var(--_on-overlay); }
+.overlay :is(a, button):not([data-ds-popover] *):focus-visible { outline-color: var(--_on-overlay); }

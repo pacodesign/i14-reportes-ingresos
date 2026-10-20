@@ -1,0 +1,36 @@
+.linear {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-outline-variant);
+}
+.bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--_value, 0%);
+  background: var(--md-sys-color-primary);
+  border-radius: inherit;
+  transition: width var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-standard);
+}
+.indeterminate .bar { width: 40%; animation: slide 1.6s var(--md-sys-motion-easing-standard) infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+.circular { display: inline-block; }
+.circular svg { transform: rotate(-90deg); }
+.track { fill: none; stroke: var(--md-sys-color-outline-variant); stroke-width: 4; }
+.arc {
+  fill: none;
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-standard);
+}
+.spin svg { animation: rotate 1.2s linear infinite; }
+@keyframes rotate { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate .bar, .spin svg { animation-duration: 4s; }
+}

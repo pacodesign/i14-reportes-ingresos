@@ -1,0 +1,7 @@
+/* Solo layout de páginas. */
+.stack { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.inline { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.list { margin: 0; padding-inline-start: var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.defs { display: grid; grid-template-columns: max-content 1fr; gap: var(--ds-space-2) var(--ds-space-4); margin: 0; }
+.defs dt { color: var(--md-sys-color-on-surface-variant); font: var(--md-sys-typescale-label-large); }
+.defs dd { margin: 0; font: var(--md-sys-typescale-body-medium); }
