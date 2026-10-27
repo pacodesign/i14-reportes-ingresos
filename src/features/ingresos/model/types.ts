@@ -22,8 +22,8 @@ export interface ClassificationNode {
 export interface Geography {
   id: string;
   label: string;
-  /** El origen observado tiene Delegaciones (oficinas); municipio no aparece en las fuentes. */
-  kind: 'delegacion';
+  /** Municipio de Campeche. El origen observado tiene Delegaciones (oficinas), no municipios (S-12). */
+  kind: 'municipio';
   abbreviation: string;
   mock: true;
 }
@@ -39,7 +39,7 @@ export interface RevenueFact {
   amount: number;
 }
 
-/** Ley de Ingresos estimada, calendarizada por mes (como LI26). Sin delegación: no se distribuye territorialmente. */
+/** Ley de Ingresos estimada, calendarizada por mes (como LI26). Sin municipio: no se distribuye territorialmente. */
 export interface EstimateFact {
   fiscalYear: number;
   month: number;
@@ -48,7 +48,8 @@ export interface EstimateFact {
 }
 
 /** Línea del reporte ejecutivo (jerarquía del comparativo, no del CRI). */
-export type ReportLineKind = 'total' | 'grupo' | 'rubro' | 'tipo' | 'clase';
+/** total · grupo · rubro · tipo · clase = jerarquía ejecutiva; concepto · subconcepto = clasificador bajo cada clase. */
+export type ReportLineKind = 'total' | 'grupo' | 'rubro' | 'tipo' | 'clase' | 'concepto' | 'subconcepto';
 
 export interface ReportLine {
   id: string;
@@ -56,8 +57,8 @@ export interface ReportLine {
   kind: ReportLineKind;
   /** Hojas: prefijo de clasificación que agregan ("1.1.02"). Las demás suman a sus hijas. */
   classificationPrefix?: string;
-  /** Hoja de transferencia federal: sin registro por delegación. */
-  federal?: boolean;
+  /** Hoja que no se registra por municipio (transferencias federales, financiamientos). */
+  sinMunicipio?: boolean;
   children?: ReportLine[];
 }
 
@@ -75,13 +76,15 @@ export interface Dataset {
   revenue: RevenueFact[];
   estimates: EstimateFact[];
   coverage: Coverage[];
+  /** Cobros NO presupuestarios (rubros A–D, `classificationId` = clave del rubro). Fuera del comparativo (S-28). */
+  nonBudgetRevenue: RevenueFact[];
   mock: true;
 }
 
 export type { ViewMode };
 
 /** Por qué una cifra no se puede determinar. */
-export type NaReason = 'sin-informacion' | 'division-entre-cero' | 'periodo-parcial' | 'no-aplica-delegacion';
+export type NaReason = 'sin-informacion' | 'division-entre-cero' | 'periodo-parcial' | 'no-aplica-municipio' | 'sin-ley-estimada';
 
 /** Valor calculado: número o "no determinable" con su motivo. */
 export type Calc = { value: number; reason?: undefined } | { value: null; reason: NaReason };
@@ -112,7 +115,8 @@ export interface ComparativoQuery {
   month: number;
   viewMode: ViewMode;
   rubroId?: string;
-  geographyId?: string;
+  /** Municipios elegidos (suma de sus cifras). Vacío o ausente = todos. */
+  geographyIds?: string[];
 }
 
 export interface Comparativo {

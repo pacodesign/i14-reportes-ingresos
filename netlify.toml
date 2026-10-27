@@ -1,0 +1,16 @@
+# Despliegue del prototipo I-14 en Netlify.
+[build]
+  command = "pnpm build"
+  publish = "dist"
+
+# SPA: todas las rutas las resuelve React Router.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Prototipo con datos de demostración: no indexar en buscadores.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

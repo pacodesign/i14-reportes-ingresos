@@ -11,7 +11,7 @@ export interface ExportContext {
   comparativo: Comparativo;
   /** Filas visibles (respeta el nivel de detalle elegido). */
   rows: ComparisonRow[];
-  /** Filtros legibles, p. ej. ["Rubro: Impuestos", "Delegación: Todas"]. */
+  /** Filtros legibles, p. ej. ["Rubro: Impuestos", "Municipio: Todos"]. */
   filters: string[];
   generatedAt: Date;
 }

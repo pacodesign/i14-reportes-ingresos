@@ -4,13 +4,13 @@ import { BentoGrid, Breadcrumbs, Button, EmptyState, FilterBar, MessageBanner, S
 import { PageHeader } from '../../app/PageHeader';
 import { sectionById } from '../../app/navigation';
 import { useGlobalFilters } from '../../features/filters/FiltersProvider';
-import { writeFilters, type ViewMode } from '../../features/filters/model/filters';
+import { describeGeographies, writeFilters, type ViewMode } from '../../features/filters/model/filters';
 import { ConsultaNotices } from '../../features/ingresos/components/ConsultaNotices';
 import { ExploreDetailPanel } from '../../features/ingresos/components/ExploreDetailPanel';
 import { ExploreTable, type ExploreCell } from '../../features/ingresos/components/ExploreTable';
 import { MovementsTable } from '../../features/ingresos/components/MovementsTable';
 import { useDataset } from '../../features/ingresos/DatasetProvider';
-import { buildComparativo, findLine } from '../../features/ingresos/model/comparativo';
+import { buildComparativo, findLine, reportTree } from '../../features/ingresos/model/comparativo';
 import type { ColumnId } from '../../features/ingresos/model/detail';
 import { buildExploration, LEVEL_LABEL, movementsFor, nodeForLine, type ExploreBreakdown } from '../../features/ingresos/model/explorar';
 import { describeScope } from '../../features/ingresos/model/format';
@@ -20,7 +20,7 @@ const section = sectionById('explorar');
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 const ROOT = 'raiz';
 
-/** Exploración y trazabilidad (Fase 4): navegación por el clasificador y desglose por delegación. */
+/** Exploración y trazabilidad (Fase 4): navegación por el clasificador y desglose por municipio. */
 export function ExplorarPage() {
   usePageTitle(section.label);
   const { dataset } = useDataset();
@@ -34,17 +34,17 @@ export function ExplorarPage() {
     : rawNode && dataset.classification.some((n) => n.id === rawNode) ? rawNode
       : filters.rubroId ? nodeForLine(dataset, filters.rubroId) : null;
   useEffect(() => setSelected(null), [nodeId]);
-  const breakdown: ExploreBreakdown = params.get('desglose') === 'delegacion' ? 'delegacion' : 'clasificacion';
+  const breakdown: ExploreBreakdown = params.get('desglose') === 'municipio' ? 'municipio' : 'clasificacion';
   const from = params.get('desde'); // "lineId:columna" de la celda del comparativo que inició el recorrido
 
   const query = useMemo(
-    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: filters.viewMode, geographyId: filters.geographyId, nodeId, breakdown }),
+    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: filters.viewMode, geographyIds: filters.geographyIds, nodeId, breakdown }),
     [filters, nodeId, breakdown],
   );
   const exploration = useMemo(() => buildExploration(dataset, query), [dataset, query]);
   const notices = useMemo(() => buildComparativo(dataset, { ...query, rubroId: undefined }), [dataset, query]);
   const movements = useMemo(() => (exploration.isLeaf ? movementsFor(dataset, query) : null), [dataset, exploration.isLeaf, query]);
-  const geoLabel = geographyOptions.find((o) => o.value === filters.geographyId)?.label;
+  const geoLabel = describeGeographies(filters.geographyIds, geographyOptions);
   const scope = describeScope(query);
 
   const href = (patch: Record<string, string | null>) => {
@@ -72,10 +72,10 @@ export function ExplorarPage() {
     { label: 'Todos los rubros', href: node ? href({ nodo: ROOT, desglose: null }) : undefined },
     ...exploration.path.map((n, i) => ({ label: n.label, href: i < exploration.path.length - 1 ? drillHref(n.id) : undefined })),
   ];
-  const lineLabel = exploration.comparativoLineId ? findLine(dataset.structure, exploration.comparativoLineId)?.label : null;
+  const lineLabel = exploration.comparativoLineId ? findLine(reportTree(dataset), exploration.comparativoLineId)?.label : null;
   const childMany = exploration.childLevel ? LEVEL_LABEL[exploration.childLevel].many : null;
   const title = `${node ? node.label : 'Todos los rubros'} · ${scope}`;
-  const setBreakdown = (v: string) => { setSelected(null); setParams((p) => { const n = new URLSearchParams(p); if (v === 'delegacion') n.set('desglose', 'delegacion'); else n.delete('desglose'); return n; }); };
+  const setBreakdown = (v: string) => { setSelected(null); setParams((p) => { const n = new URLSearchParams(p); if (v === 'municipio') n.set('desglose', 'municipio'); else n.delete('desglose'); return n; }); };
 
   return (
     <>
@@ -89,11 +89,11 @@ export function ExplorarPage() {
         <Tile span={12} variant="tonal" padding="dense">
           <FilterBar
             aria-label="Opciones de exploración"
-            summary={`${node ? `${capital(LEVEL_LABEL[node.level].one)} ${node.label}` : 'Todos los rubros'} · ${scope}${geoLabel ? ` · ${geoLabel}` : ''}. ${breakdown === 'delegacion' ? 'Desglose por delegación.' : childMany ? `Composición por ${childMany}.` : 'Último nivel del clasificador.'}`}
+            summary={`${node ? `${capital(LEVEL_LABEL[node.level].one)} ${node.label}` : 'Todos los rubros'} · ${scope}${geoLabel ? ` · ${geoLabel}` : ''}. ${breakdown === 'municipio' ? 'Desglose por municipio.' : childMany ? `Composición por ${childMany}.` : 'Último nivel del clasificador.'}`}
             actions={parentHref && <Button variant="outlined" icon="arrow_upward" href={parentHref}>Subir un nivel</Button>}
           >
             <SegmentedButton label="Vista" value={filters.viewMode} onChange={(v) => setFilters({ viewMode: v as ViewMode })} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'cumulative', label: 'Acumulado' }]} />
-            <SegmentedButton label="Desglose" value={breakdown} onChange={setBreakdown} options={[{ value: 'clasificacion', label: 'Clasificador' }, { value: 'delegacion', label: 'Por delegación' }]} />
+            <SegmentedButton label="Desglose" value={breakdown} onChange={setBreakdown} options={[{ value: 'clasificacion', label: 'Clasificador' }, { value: 'municipio', label: 'Por municipio' }]} />
           </FilterBar>
         </Tile>
 
@@ -114,19 +114,19 @@ export function ExplorarPage() {
             <MessageBanner
               level="informacion"
               title="Último nivel del clasificador"
-              action={<Button variant="text" size="small" onClick={() => setBreakdown('delegacion')}>Ver por delegación</Button>}
+              action={<Button variant="text" size="small" onClick={() => setBreakdown('municipio')}>Ver por municipio</Button>}
             >
               Este subconcepto ya no se desagrega. Abajo están los movimientos que forman su recaudación.
             </MessageBanner>
           )}
-          {breakdown === 'delegacion' && exploration.rows.length === 0 ? (
-            <EmptyState headingLevel={3} icon="location_off" title="Sin información por delegación" description="No hay recaudación registrada por delegación para este nodo con los filtros elegidos." />
+          {breakdown === 'municipio' && exploration.rows.length === 0 ? (
+            <EmptyState headingLevel={3} icon="location_off" title="Sin información por municipio" description="No hay recaudación registrada por municipio para este nodo con los filtros elegidos." />
           ) : (
             <ExploreTable exploration={exploration} caption={title} drillHref={drillHref} selected={selected} onSelect={setSelected} />
           )}
           <Text variant="body-small" color="on-surface-variant">
             {exploration.rows.length > 0 && 'La última fila es el propio nodo: la suma de las filas anteriores es igual a su total. '}
-            <strong>N/D</strong>: no determinable. Claves y nombres de conceptos de ejemplo; la jerarquía y su relación con delegación están pendientes de validar con la DGI.
+            <strong>N/D</strong>: no determinable. Claves y nombres de conceptos de ejemplo; la jerarquía y su relación con municipio están pendientes de validar con la DGI.
           </Text>
         </Tile>
 

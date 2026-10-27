@@ -1,28 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { BentoGrid, Button, FilterBar, SegmentedButton, Tag, Text, Tile, useSnackbar } from '@ds/index';
+import { BentoGrid, Button, FilterBar, FilterChipGroup, SegmentedButton, Tag, Text, Tile, useSnackbar } from '@ds/index';
 import { PageHeader } from '../../app/PageHeader';
 import { sectionById } from '../../app/navigation';
 import { useGlobalFilters } from '../../features/filters/FiltersProvider';
-import { writeFilters } from '../../features/filters/model/filters';
+import { describeGeographies, writeFilters } from '../../features/filters/model/filters';
 import { CifraDetailPanel } from '../../features/ingresos/components/CifraDetailPanel';
 import { ConsultaNotices } from '../../features/ingresos/components/ConsultaNotices';
 import { ComparativoTable, type CellRef } from '../../features/ingresos/components/ComparativoTable';
 import { useDataset } from '../../features/ingresos/DatasetProvider';
 import { downloadComparativoXlsx } from '../../features/ingresos/export/exportXlsx';
-import { buildComparativo, findLine } from '../../features/ingresos/model/comparativo';
+import { buildComparativo, DETAIL_LEVELS, findLine, reportTree, selectLevels, type DetailLevel } from '../../features/ingresos/model/comparativo';
 import type { ColumnId } from '../../features/ingresos/model/detail';
 import { nodeForLine } from '../../features/ingresos/model/explorar';
 import { describeScope } from '../../features/ingresos/model/format';
-import type { Dataset, ReportLineKind, ViewMode } from '../../features/ingresos/model/types';
+import type { Dataset, ViewMode } from '../../features/ingresos/model/types';
 import { usePageTitle } from '../../shared/usePageTitle';
 
 const section = sectionById('comparativo');
 
-type DetailLevel = 'rubro' | 'tipo' | 'clase';
-const LEVEL_DEPTH: Record<ReportLineKind, number> = { total: 0, grupo: 1, rubro: 2, tipo: 3, clase: 4 };
-const MAX_DEPTH: Record<DetailLevel, number> = { rubro: 2, tipo: 3, clase: 4 };
-const LEVEL_LABEL: Record<DetailLevel, string> = { rubro: 'Rubro', tipo: 'Tipo', clase: 'Clase' };
+const LEVEL_LABEL: Record<DetailLevel, string> = { rubro: 'Rubro', tipo: 'Tipo', clase: 'Clase', concepto: 'Concepto', subconcepto: 'Subconcepto' };
+const DEFAULT_LEVELS: DetailLevel[] = ['rubro', 'tipo', 'clase'];
 
 /** Comparativo ejecutivo de ingresos (Fase 2). Datos sintéticos; fórmulas demostrativas. */
 export function ComparativoPage() {
@@ -30,11 +28,16 @@ export function ComparativoPage() {
   const { dataset } = useDataset();
   const { filters, rubroOptions, geographyOptions, setFilters } = useGlobalFilters();
   const view: ViewMode = filters.viewMode;
-  const [level, setLevel] = useState<DetailLevel>('clase');
   const [params] = useSearchParams();
   const [selected, setSelectedState] = useState<CellRef | null>(null);
   // Regreso desde la exploración (?celda=lineId:columna): la cifra queda resaltada y enfocada, sin reabrir el panel.
   const [highlight, setHighlight] = useState<CellRef | null>(() => parseCell(dataset, params.get('celda')));
+  // Niveles visibles (selección múltiple). Al volver con una cifra resaltada, su nivel se incluye para que se vea.
+  const [levels, setLevels] = useState<DetailLevel[]>(() => {
+    const kind = highlight && findLine(reportTree(dataset), highlight.lineId)?.kind;
+    return kind && DETAIL_LEVELS.includes(kind as DetailLevel) && !DEFAULT_LEVELS.includes(kind as DetailLevel)
+      ? DETAIL_LEVELS.filter((l) => DEFAULT_LEVELS.includes(l) || l === kind) : DEFAULT_LEVELS;
+  });
   const tableRef = useRef<HTMLDivElement>(null);
   const setSelected = (c: CellRef | null) => { setHighlight(null); setSelectedState(c); };
   useEffect(() => {
@@ -51,13 +54,13 @@ export function ComparativoPage() {
   const snackbar = useSnackbar();
 
   const query = useMemo(
-    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: view, rubroId: filters.rubroId, geographyId: filters.geographyId }),
+    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: view, rubroId: filters.rubroId, geographyIds: filters.geographyIds }),
     [filters, view],
   );
   const comparativo = useMemo(() => buildComparativo(dataset, query), [dataset, query]);
-  const rows = comparativo.rows.filter((r) => LEVEL_DEPTH[r.kind] <= MAX_DEPTH[level]);
+  const rows = useMemo(() => selectLevels(comparativo.rows, levels), [comparativo, levels]);
   const rubroLabel = rubroOptions.find((o) => o.value === filters.rubroId)?.label;
-  const geoLabel = geographyOptions.find((o) => o.value === filters.geographyId)?.label;
+  const geoLabel = describeGeographies(filters.geographyIds, geographyOptions);
   const title = `Ingresos presupuestarios recaudados ${describeScope(query)}`;
   const selectedVisible = selected && rows.some((r) => r.lineId === selected.lineId) ? selected : null;
   const exploreHref = (lineId: string, column: ColumnId) => {
@@ -76,7 +79,7 @@ export function ComparativoPage() {
       await downloadComparativoXlsx({
         comparativo,
         rows,
-        filters: [`Rubro: ${rubroLabel ?? 'Todos'}`, `Delegación: ${geoLabel ?? 'Todas'}`, `Nivel de detalle: ${LEVEL_LABEL[level]}`],
+        filters: [`Rubro: ${rubroLabel ?? 'Todos'}`, `Municipio: ${geoLabel ?? 'Todos'}`, `Nivel de detalle: ${levels.length ? levels.map((l) => LEVEL_LABEL[l]).join(', ') : 'solo total y grupos'}`],
         generatedAt: new Date(),
       });
       snackbar('Se descargó el Excel con las cifras de demostración que ves en pantalla.');
@@ -98,7 +101,12 @@ export function ComparativoPage() {
             actions={<Button icon="download" onClick={exportXlsx} disabled={exporting}>{exporting ? 'Generando…' : 'Exportar a Excel'}</Button>}
           >
             <SegmentedButton label="Vista" value={view} onChange={setView} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'cumulative', label: 'Acumulado' }]} />
-            <SegmentedButton label="Nivel de detalle" value={level} onChange={(v) => setLevel(v as DetailLevel)} options={(['rubro', 'tipo', 'clase'] as const).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} />
+            <FilterChipGroup
+              label="Nivel de detalle"
+              value={levels}
+              onChange={(v) => setLevels(v as DetailLevel[])}
+              options={DETAIL_LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
+            />
           </FilterBar>
         </Tile>
 
@@ -127,5 +135,5 @@ export function ComparativoPage() {
 const COLUMNS: ColumnId[] = ['priorYear', 'estimated', 'actual', 'diffPrior', 'pctPrior', 'diffEstimate', 'pctEstimate'];
 function parseCell(dataset: Dataset, raw: string | null): CellRef | null {
   const [lineId, column] = (raw ?? '').split(':');
-  return lineId && findLine(dataset.structure, lineId) && COLUMNS.includes(column as ColumnId) ? { lineId, column: column as ColumnId } : null;
+  return lineId && findLine(reportTree(dataset), lineId) && COLUMNS.includes(column as ColumnId) ? { lineId, column: column as ColumnId } : null;
 }

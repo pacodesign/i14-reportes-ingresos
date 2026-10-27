@@ -40,7 +40,8 @@ check('Por defecto: 2026, julio, acumulado', await p.getByRole('heading', { name
 const total = num(await cellText(p, 'Total de ingresos presupuestarios recaudados', 2));
 const loc = num(await cellText(p, 'Ingresos de fuentes locales', 2));
 const fed = num(await cellText(p, 'Participaciones, aportaciones, convenios, incentivos y fondos distintos de aportaciones', 2));
-check('Total = Σ grupos en pantalla', Math.abs(total - (loc + fed)) < 0.011, `${total} vs ${loc + fed}`);
+const fin = num(await cellText(p, 'Financiamientos', 2));
+check('Total = Σ grupos en pantalla', Math.abs(total - (loc + fed + fin)) < 0.011, `${total} vs ${loc + fed + fin}`);
 const hdrs = await table(p).locator('thead th').allInnerTexts();
 check('Columnas en orden y nombres del comparativo', hdrs[1] === 'Ingresos recaudados 2025' && hdrs[2] === 'Ingresos estimados 2026' && hdrs[3] === 'Ingresos recaudados 2026' && /Ampliaciones \/ reducciones REC 2026\/REC 2025/.test(hdrs[4]), hdrs.join(' | '));
 check('Estimado cero → % vs LI = N/D', (await cellText(p, 'Otros aprovechamientos', 6)) === 'N/D');
@@ -80,17 +81,58 @@ await p.waitForURL(/comparativo\?.*rubro=r-1/);
 check('Rubro se conserva al navegar', (await p.getByRole('combobox', { name: 'Rubro' }).inputValue()) === 'r-1');
 await p.getByRole('combobox', { name: 'Rubro' }).selectOption('');
 
-// Delegación
-await p.getByLabel('Delegación').selectOption({ label: 'Delegación Ejemplo A' });
-await p.waitForURL(/geo=del-a/);
-check('Delegación: aviso y estimado N/D', (await p.getByText('Consulta por delegación').isVisible()) && (await cellText(p, 'Total de ingresos presupuestarios recaudados', 1)) === 'N/D');
-await p.getByLabel('Delegación').selectOption('');
+// Municipio (multiselect)
+const munBtn = p.getByRole('button', { name: /^Municipio:/ });
+check('Municipio: muestra "Todos los municipios" sin selección', (await munBtn.innerText()).includes('Todos los municipios'));
+await munBtn.click();
+const munPanel = p.getByRole('region', { name: 'Municipio' });
+check('Municipio: lista con los 13 municipios', (await munPanel.getByRole('checkbox').count()) === 13);
+await munPanel.getByText('Campeche', { exact: true }).click(); // clic en la etiqueta, como un usuario
+await p.waitForURL(/geo=mun-campeche(&|$)/);
+await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqueta, como un usuario
+await p.waitForURL(/geo=mun-campeche%2Cmun-carmen|geo=mun-campeche,mun-carmen/);
+await p.keyboard.press('Escape');
+check('Municipio: Esc cierra y devuelve el foco al botón', (await munPanel.count()) === 0 && (await munBtn.evaluate((el) => el === document.activeElement)));
+check('Municipio: resumen "Campeche, Carmen"', (await munBtn.innerText()).includes('Campeche, Carmen'));
+check('Municipio: aviso y estimado N/D', (await p.getByText('Consulta por municipio').isVisible()) && (await cellText(p, 'Total de ingresos presupuestarios recaudados', 1)) === 'N/D');
+const both = num(await cellText(p, 'Ingresos de fuentes locales', 2));
+await munBtn.click();
+await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqueta, como un usuario
+await p.waitForURL(/geo=mun-campeche(&|$)/);
+const camp = num(await cellText(p, 'Ingresos de fuentes locales', 2));
+await munPanel.getByText('Campeche', { exact: true }).click(); // clic en la etiqueta, como un usuario
+await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqueta, como un usuario
+await p.waitForURL(/geo=mun-carmen(&|$)/);
+const carm = num(await cellText(p, 'Ingresos de fuentes locales', 2));
+check('Municipio: dos municipios = suma de cada uno', Math.abs(both - (camp + carm)) < 0.011, `${both} vs ${camp + carm}`);
+await munPanel.getByRole('button', { name: 'Limpiar' }).click();
+await p.keyboard.press('Escape');
+await p.waitForURL((u) => !u.search.includes('geo='));
 
-// Nivel de detalle
-await p.getByRole('radio', { name: 'Rubro' }).locator('..').click();
+// Nivel de detalle (chips, selección múltiple)
+const chip = (name) => p.getByRole('group', { name: 'Nivel de detalle' }).getByRole('button', { name, exact: true });
+check('Chips: Rubro, Tipo y Clase activos por defecto', (await chip('Rubro').getAttribute('aria-pressed')) === 'true' && (await chip('Clase').getAttribute('aria-pressed')) === 'true' && (await chip('Concepto').getAttribute('aria-pressed')) === 'false');
+await chip('Tipo').click();
+await chip('Clase').click();
 const nRows = await table(p).locator('tbody tr').count();
-check('Nivel "Rubro" oculta tipos y clases', nRows === 1 + 2 + 5, `${nRows} filas`);
-await p.getByRole('radio', { name: 'Clase' }).locator('..').click();
+check('Solo "Rubro": total + 3 grupos + 7 rubros', nRows === 1 + 3 + 7, `${nRows} filas`);
+await chip('Concepto').click();
+await chip('Subconcepto').click();
+const kinds = await table(p).locator('tbody tr th').allInnerTexts();
+check('Rubro + Concepto + Subconcepto: aparecen conceptos y subconceptos de ejemplo', kinds.some((t) => t.startsWith('Concepto de ejemplo')) && kinds.some((t) => t.startsWith('Subconcepto de ejemplo')));
+await chip('Tipo').click();
+await chip('Clase').click();
+await chip('Subconcepto').click();
+// Con Clase y Concepto visibles: hospedaje = Σ de sus conceptos en pantalla
+const hosp = table(p).getByRole('row').filter({ has: p.getByRole('rowheader', { name: 'Sobre servicios de hospedaje', exact: true }) });
+const hospVal = num(await hosp.locator('td').nth(2).locator('button').evaluate((b) => b.firstChild.textContent));
+const conceptVals = await hosp.evaluate((tr) => {
+  const out = []; let n = tr.nextElementSibling;
+  while (n && n.querySelector('th')?.textContent.startsWith('Concepto de ejemplo')) { out.push(n.querySelectorAll('td button')[2].firstChild.textContent); n = n.nextElementSibling; }
+  return out;
+});
+check('Clase = Σ conceptos en pantalla', conceptVals.length === 2 && Math.abs(conceptVals.reduce((a, t) => a + num(t), 0) - hospVal) < 0.011, `${conceptVals.join(' + ')} vs ${hospVal}`);
+await chip('Concepto').click();
 
 // Detalle de cifra
 const btn = row(p, 'Sobre servicios de hospedaje').locator('td').nth(2).locator('button');

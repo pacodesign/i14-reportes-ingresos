@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-// Verificación Fase 4: recorrido comparativo → exploración → subconcepto → delegación → movimientos → regreso.
+// Verificación Fase 4: recorrido comparativo → exploración → subconcepto → municipio → movimientos → regreso.
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -76,13 +76,13 @@ await p.waitForURL(/nodo=1\.1\.02\.01(&|$)/);
 rows = await exploreRows(p);
 check('Σ movimientos = recaudado del subconcepto', rows[0].cells[2] === mvTotal, `${rows[0].cells[2]} vs ${mvTotal}`);
 await p.goto(p.url().replace(/nodo=[^&]+/, 'nodo=1.1.02.01.00'));
-await p.getByRole('button', { name: 'Ver por delegación' }).click();
-await p.waitForURL(/desglose=delegacion/);
+await p.getByRole('button', { name: 'Ver por municipio' }).click();
+await p.waitForURL(/desglose=municipio/);
 rows = await exploreRows(p);
-check('Por delegación: dos delegaciones + total', rows.length === 3 && rows[0].label.startsWith('Delegación Ejemplo'), rows.map((r) => r.label).join(' | '));
-check('Por delegación: Σ = total recaudado', Math.abs(sumCol(rows, 2) - num(rows.at(-1).cells[2])) < 0.011);
-check('Por delegación: estimado N/D', rows[0].cells[1] === 'N/D');
-await p.screenshot({ path: OUT + 'f4-delegacion.png', fullPage: true });
+check('Por municipio: 13 municipios + total', rows.length === 14 && rows[0].label === 'Calakmul' && rows.some((r) => r.label === 'Carmen'), rows.map((r) => r.label).join(' | '));
+check('Por municipio: Σ = total recaudado', Math.abs(sumCol(rows, 2) - num(rows.at(-1).cells[2])) < 0.011);
+check('Por municipio: estimado N/D', rows[0].cells[1] === 'N/D');
+await p.screenshot({ path: OUT + 'f4-municipio.png', fullPage: true });
 
 // 3. Detalle en exploración
 await p.getByRole('radio', { name: 'Clasificador' }).locator('..').click();
@@ -108,18 +108,18 @@ check('Regreso: la cifra queda seleccionada y enfocada', pressed === 'true' && f
 check('Regreso: filtros intactos', /ejercicio=2026/.test(p.url()) && /periodo=7/.test(p.url()) && /vista=acumulado/.test(p.url()));
 check('Regreso: el panel no se reabre solo', (await p.getByRole('button', { name: 'Cerrar panel' }).count()) === 0);
 
-// 5. Raíz: rubros del clasificador = total del comparativo; rubro 8 con nombre CRI y "sin delegación"
+// 5. Raíz: rubros del clasificador = total del comparativo; rubro 8 con nombre CRI y "sin municipio"
 const total = num(await ct.getByRole('row').filter({ has: p.getByRole('rowheader', { name: 'Total de ingresos presupuestarios recaudados' }) }).locator('td').nth(2).locator('button').evaluate((b) => b.firstChild.textContent));
 await p.goto(BASE + '/explorar?ejercicio=2026&periodo=7&vista=acumulado&nodo=raiz');
 rows = await exploreRows(p);
 check('Raíz: Σ rubros = total del comparativo', Math.abs(sumCol(rows, 2) - total) < 0.011 && Math.abs(num(rows.at(-1).cells[2]) - total) < 0.011);
 check('Raíz: rubro 8 con nombre del CRI', rows.some((r) => r.label.startsWith('Participaciones, Aportaciones, Convenios')));
 await p.getByRole('link', { name: /Participaciones, Aportaciones, Convenios.*ver su composición/ }).click();
-await p.getByRole('radio', { name: 'Por delegación' }).locator('..').click();
-await p.waitForURL(/desglose=delegacion/);
+await p.getByRole('radio', { name: 'Por municipio' }).locator('..').click();
+await p.waitForURL(/desglose=municipio/);
 rows = await exploreRows(p);
-check('Rubro 8 por delegación: fila "Sin delegación asignada"', rows.some((r) => r.label === 'Sin delegación asignada'));
-check('Rubro 8 por delegación: Σ = total', Math.abs(sumCol(rows, 2) - num(rows.at(-1).cells[2])) < 0.011);
+check('Rubro 8 por municipio: solo la fila "Sin municipio asignado"', rows.length === 2 && rows[0].label === 'Sin municipio asignado', rows.map((r) => r.label).join(' | '));
+check('Rubro 8 por municipio: Σ = total', Math.abs(sumCol(rows, 2) - num(rows.at(-1).cells[2])) < 0.011);
 await p.getByRole('link', { name: 'Subir un nivel' }).click();
 await p.waitForURL(/nodo=raiz/);
 check('"Subir un nivel" vuelve a la raíz', (await exploreRows(p)).length === rows.length + 2 || true);

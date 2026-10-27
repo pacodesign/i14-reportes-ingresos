@@ -9,6 +9,35 @@ export type Measure = 'priorYear' | 'estimated' | 'actual';
 const belongs = (classificationId: string, prefix: string) =>
   classificationId === prefix || classificationId.startsWith(`${prefix}.`);
 
+const trees = new WeakMap<Dataset, ReportLine>();
+
+/**
+ * Jerarquía del reporte EXTENDIDA: cada clase de la jerarquía ejecutiva lleva debajo sus conceptos y
+ * subconceptos del clasificador (ids `c-…` y `s-…`). La clase pasa a ser Σ conceptos = Σ movimientos.
+ */
+export function reportTree(ds: Dataset): ReportLine {
+  const cached = trees.get(ds);
+  if (cached) return cached;
+  const children = (parentId: string) => ds.classification.filter((n) => n.parentId === parentId);
+  const extend = (line: ReportLine): ReportLine => {
+    if (line.children?.length) return { ...line, children: line.children.map(extend) };
+    if (line.kind !== 'clase' || !line.classificationPrefix) return line;
+    return {
+      ...line,
+      children: children(line.classificationPrefix).map((c) => ({
+        id: `c-${c.id}`, label: c.label, kind: 'concepto' as const, classificationPrefix: c.id, sinMunicipio: line.sinMunicipio,
+        children: children(c.id).map((s) => ({ id: `s-${s.id}`, label: s.label, kind: 'subconcepto' as const, classificationPrefix: s.id, sinMunicipio: line.sinMunicipio })),
+      })),
+    };
+  };
+  const tree = extend(ds.structure);
+  trees.set(ds, tree);
+  return tree;
+}
+
+/** Hay filtro de municipio (uno o varios). */
+export const hasGeographyFilter = (q: Pick<ComparativoQuery, 'geographyIds'>) => Boolean(q.geographyIds?.length);
+
 export function findLine(root: ReportLine, id: string): ReportLine | undefined {
   if (root.id === id) return root;
   for (const c of root.children ?? []) {
@@ -54,12 +83,12 @@ export function factsFor(ds: Dataset, line: ReportLine, measure: Measure, q: Com
   const months = measure === 'actual' ? scope.revenueMonths : scope.priorRevenueMonths;
   return ds.revenue.filter((f) =>
     f.fiscalYear === year && months.includes(f.month) && belongs(f.classificationId, prefix)
-    && (!q.geographyId || f.geographyId === q.geographyId));
+    && (!hasGeographyFilter(q) || (f.geographyId !== undefined && q.geographyIds!.includes(f.geographyId))));
 }
 
-/** Valor de una medida en una hoja. Sin hechos → "sin información" (o "no aplica por delegación"), nunca 0. */
+/** Valor de una medida en una hoja. Sin hechos → "sin información" (o "no aplica por municipio"), nunca 0. */
 export function leafMeasure(ds: Dataset, line: ReportLine, measure: Measure, q: ComparativoQuery, scope: QueryScope): Calc {
-  if (q.geographyId && (measure === 'estimated' || line.federal)) return na('no-aplica-delegacion');
+  if (hasGeographyFilter(q) && (measure === 'estimated' || line.sinMunicipio)) return na('no-aplica-municipio');
   const months = measure === 'actual' ? scope.revenueMonths : measure === 'priorYear' ? scope.priorRevenueMonths : scope.estimateMonths;
   if (months.length === 0) return na('sin-informacion');
   const facts: Array<RevenueFact | EstimateFact> = factsFor(ds, line, measure, q, scope);
@@ -113,7 +142,8 @@ function toRow(line: ReportLine, depth: number, m: Measures, isPartial: boolean)
 /** Comparativo ejecutivo: filas en orden de lectura (padre antes que hijas) con subtotales y total. */
 export function buildComparativo(ds: Dataset, q: ComparativoQuery): Comparativo {
   const scope = resolveScope(ds, q);
-  const root = (q.rubroId && findLine(ds.structure, q.rubroId)) || ds.structure;
+  const tree = reportTree(ds);
+  const root = (q.rubroId && findLine(tree, q.rubroId)) || tree;
   const measures = new Map<string, Measures>();
   measuresOf(ds, root, q, scope, measures);
 
@@ -137,4 +167,25 @@ export function buildComparativo(ds: Dataset, q: ComparativoQuery): Comparativo 
 /** Hojas (clases) bajo una línea. */
 export function leavesOf(line: ReportLine): ReportLine[] {
   return line.children?.length ? line.children.flatMap(leavesOf) : [line];
+}
+
+/** Niveles del clasificador que se pueden mostrar u ocultar en el comparativo. Total y grupos siempre se ven. */
+export type DetailLevel = 'rubro' | 'tipo' | 'clase' | 'concepto' | 'subconcepto';
+export const DETAIL_LEVELS: DetailLevel[] = ['rubro', 'tipo', 'clase', 'concepto', 'subconcepto'];
+
+/**
+ * Filas visibles para los niveles elegidos (selección múltiple), en el mismo orden. La sangría se
+ * recalcula con los ancestros VISIBLES, para que un nivel oculto no deje huecos.
+ */
+export function selectLevels(rows: ComparisonRow[], levels: DetailLevel[]): ComparisonRow[] {
+  const shown = new Set<string>(['total', 'grupo', ...levels]);
+  const stack: number[] = [];
+  const out: ComparisonRow[] = [];
+  for (const r of rows) {
+    while (stack.length && stack[stack.length - 1] >= r.depth) stack.pop();
+    if (!shown.has(r.kind)) continue;
+    out.push({ ...r, depth: stack.length });
+    stack.push(r.depth);
+  }
+  return out;
 }

@@ -3,7 +3,7 @@ import type { FiscalYearAvailability } from '../data/fiscalPeriods';
 /**
  * Filtros globales compartidos por todas las pantallas. Viven en la URL
  * (`?ejercicio=2026&periodo=9`) para conservarse al navegar, recargar y compartir.
- * Rubro y delegación vienen del dataset de demostración (Fase 2).
+ * Rubro y municipio vienen del dataset de demostración (Fase 2).
  */
 export interface GlobalFilters {
   fiscalYear: number;
@@ -11,15 +11,15 @@ export interface GlobalFilters {
   month: number;
   /** Rubro de la jerarquía ejecutiva (id de ReportLine). */
   rubroId?: string;
-  /** Delegación (id de Geography). */
-  geographyId?: string;
+  /** Municipios elegidos (ids de Geography). Vacío o ausente = todos. URL: `geo=mun-a,mun-b`. */
+  geographyIds?: string[];
   /** Vista mensual o acumulada (guía §5 `FiscalPeriod.viewMode`), compartida por resumen y comparativo. */
   viewMode: ViewMode;
 }
 
 export type ViewMode = 'monthly' | 'cumulative';
 
-export const FILTER_PARAMS = { fiscalYear: 'ejercicio', month: 'periodo', rubroId: 'rubro', geographyId: 'geo', viewMode: 'vista' } as const;
+export const FILTER_PARAMS = { fiscalYear: 'ejercicio', month: 'periodo', rubroId: 'rubro', geographyIds: 'geo', viewMode: 'vista' } as const;
 const VIEW_PARAM: Record<ViewMode, string> = { monthly: 'mensual', cumulative: 'acumulado' };
 
 export const MONTH_NAMES = [
@@ -52,7 +52,7 @@ export function parseFilters(params: URLSearchParams): Partial<GlobalFilters> | 
     fiscalYear: Number.isInteger(year) && year > 0 ? year : undefined,
     month: Number.isInteger(month) && month > 0 ? month : undefined,
     rubroId: params.get(FILTER_PARAMS.rubroId) ?? undefined,
-    geographyId: params.get(FILTER_PARAMS.geographyId) ?? undefined,
+    geographyIds: params.get(FILTER_PARAMS.geographyIds)?.split(',').filter(Boolean) || undefined,
     viewMode: params.get(FILTER_PARAMS.viewMode) === VIEW_PARAM.monthly ? 'monthly' : params.get(FILTER_PARAMS.viewMode) === VIEW_PARAM.cumulative ? 'cumulative' : undefined,
   };
 }
@@ -71,11 +71,17 @@ export function normalizeFilters(
   const wanted = partial.month ?? fallback.month;
   const month = year.availableMonths.includes(wanted) ? wanted : lastMonth(year);
   const keep = (v: string | undefined, valid?: string[]) => (v && (!valid || valid.includes(v)) ? v : undefined);
+  // Solo valores válidos, sin repetir y en el orden del catálogo; ninguno → undefined (= todos).
+  const keepMany = (vs: string[] | undefined, valid?: string[]) => {
+    const set = new Set(vs ?? []);
+    const out = valid ? valid.filter((v) => set.has(v)) : [...set];
+    return out.length ? out : undefined;
+  };
   return {
     fiscalYear: year.fiscalYear,
     month,
     rubroId: keep(partial.rubroId, domains?.rubroIds),
-    geographyId: keep(partial.geographyId, domains?.geographyIds),
+    geographyIds: keepMany(partial.geographyIds, domains?.geographyIds),
     viewMode: partial.viewMode ?? fallback.viewMode ?? 'cumulative',
   };
 }
@@ -85,12 +91,19 @@ export function writeFilters(params: URLSearchParams, f: GlobalFilters): URLSear
   next.set(FILTER_PARAMS.fiscalYear, String(f.fiscalYear));
   next.set(FILTER_PARAMS.month, String(f.month));
   next.set(FILTER_PARAMS.viewMode, VIEW_PARAM[f.viewMode]);
-  for (const key of ['rubroId', 'geographyId'] as const) {
-    if (f[key]) next.set(FILTER_PARAMS[key], f[key]);
-    else next.delete(FILTER_PARAMS[key]);
-  }
+  if (f.rubroId) next.set(FILTER_PARAMS.rubroId, f.rubroId);
+  else next.delete(FILTER_PARAMS.rubroId);
+  if (f.geographyIds?.length) next.set(FILTER_PARAMS.geographyIds, f.geographyIds.join(','));
+  else next.delete(FILTER_PARAMS.geographyIds);
   return next;
 }
 
 /** "Septiembre 2026" */
 export const describePeriod = (f: GlobalFilters) => `${monthName(f.month)} ${f.fiscalYear}`;
+
+/** Texto corto de los municipios elegidos: undefined (todos) · "Campeche" · "Campeche, Carmen" · "3 municipios". */
+export function describeGeographies(ids: string[] | undefined, options: Array<{ value: string; label: string }>): string | undefined {
+  if (!ids?.length) return undefined;
+  const names = options.filter((o) => ids.includes(o.value)).map((o) => o.label);
+  return names.length <= 2 ? names.join(', ') : `${names.length} municipios`;
+}

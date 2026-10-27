@@ -51,8 +51,8 @@ export function ExploreDetailPanel({ exploration, cell, geographyLabel, drillHre
   const baseCol = cell.column === 'diffPrior' || cell.column === 'pctPrior' ? 'priorYear' : 'estimated';
 
   const disaggregation =
-    row.kind === 'delegacion' ? `Recaudación registrada en ${row.label} para ${exploration.node?.label ?? 'todos los rubros'}. La Ley estimada no se distribuye por delegación.`
-      : row.kind === 'sin-delegacion' ? 'Movimientos sin delegación asignada en el dataset de ejemplo (transferencias federales). Se muestran aparte para que la suma cuadre sin asignarlos a una delegación.'
+    row.kind === 'municipio' ? `Recaudación registrada en ${row.label} para ${exploration.node?.label ?? 'todos los rubros'}. La Ley estimada no se distribuye por municipio.`
+      : row.kind === 'sin-municipio' ? 'Movimientos sin municipio asignado en el dataset de ejemplo (transferencias federales y financiamientos). Se muestran aparte para que la suma cuadre sin asignarlos a un municipio.'
         : composition ? `Suma de ${composition.rows.length} ${LEVEL_LABEL[composition.level!][composition.rows.length === 1 ? 'one' : 'many']} del clasificador de ejemplo.`
           : node?.level === 'subconcepto' ? 'Último nivel del clasificador: la cifra es la suma de sus movimientos sintéticos.' : null;
 
@@ -86,7 +86,7 @@ export function ExploreDetailPanel({ exploration, cell, geographyLabel, drillHre
         <dt>Periodo</dt><dd>{q.viewMode === 'monthly' ? 'Mensual' : 'Acumulado'} · {describeScope({ ...q, fiscalYear: scopeYear })}</dd>
         {node && <><dt>Nivel</dt><dd>{LEVEL_LABEL[node.level].one}</dd></>}
         {node && <><dt>Clave</dt><dd><span className={styles.mono}>{node.fullKey}</span> (sintética)</dd></>}
-        <dt>Delegación</dt><dd>{row.kind === 'delegacion' || row.kind === 'sin-delegacion' ? row.label : geographyLabel ?? 'Todas'}</dd>
+        <dt>Municipio</dt><dd>{row.kind === 'municipio' || row.kind === 'sin-municipio' ? row.label : geographyLabel ?? 'Todos'}</dd>
         <dt>Cálculo</dt><dd>{isBase ? SOURCE[cell.column as keyof typeof SOURCE] : FORMULAS[cell.column as keyof typeof FORMULAS]}</dd>
         {disaggregation && <><dt>Desagregación</dt><dd>{disaggregation}</dd></>}
       </dl>

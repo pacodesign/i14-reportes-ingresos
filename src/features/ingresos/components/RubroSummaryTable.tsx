@@ -9,16 +9,21 @@ export interface RubroSummaryTableProps {
   total: ResumenLine;
   fiscalYear: number;
   caption: string;
-  /** Destino del comparativo filtrado por la línea (solo rubros). */
-  comparativoHref: (lineId: string) => string | null;
+  /** Enlace del nombre de la fila (comparativo filtrado o exploración); null = sin enlace. */
+  linkFor: (line: ResumenLine) => { href: string; hint: string } | null;
+  /** Encabezado de la primera columna. */
+  firstHeader?: string;
   selected?: CellRef | null;
   onSelect: (cell: CellRef) => void;
 }
 
 /** Resumen por rubro: cifras del comparativo + avance del periodo y anual. La fila final es el total (Σ = total). */
-export function RubroSummaryTable({ lines, total, fiscalYear, caption, comparativoHref, selected, onSelect }: RubroSummaryTableProps) {
+export function RubroSummaryTable({ lines, total, fiscalYear, caption, linkFor, firstHeader = 'Rubro', selected, onSelect }: RubroSummaryTableProps) {
   const labels = columnLabels(fiscalYear);
-  const cellBtn = (l: ResumenLine, column: 'actual' | 'estimated' | 'pctPrior', header: string) => (
+  const cellBtn = (l: ResumenLine, column: 'actual' | 'estimated' | 'pctPrior', header: string) => !l.hasDetail ? (
+    // Sin línea en el comparativo (rubros sin datos, no presupuestarios): cifra sin panel de detalle.
+    <span className={l.row[column].value === null ? styles.mutedCell : undefined}>{formatCalc(l.row[column], column === 'pctPrior' ? 'pct' : 'amount')}</span>
+  ) : (
     <DataTableCellButton
       muted={l.row[column].value === null}
       selected={selected?.lineId === l.row.lineId && selected.column === column}
@@ -32,12 +37,12 @@ export function RubroSummaryTable({ lines, total, fiscalYear, caption, comparati
 
   const columns: DataTableColumn<ResumenLine>[] = [
     {
-      id: 'label', header: 'Rubro', rowHeader: true, minWidth: '220px',
+      id: 'label', header: firstHeader, rowHeader: true, minWidth: '260px',
       cell: (l) => {
-        const href = l === total ? null : comparativoHref(l.row.lineId);
-        return href ? (
-          <Button variant="text" size="small" trailingIcon="arrow_forward" href={href} className={styles.rowLink}>
-            {l.row.label}<span className="ds-visually-hidden">: ver en el comparativo</span>
+        const link = l === total ? null : linkFor(l);
+        return link ? (
+          <Button variant="text" size="small" trailingIcon="arrow_forward" href={link.href} className={styles.rowLink}>
+            {l.row.label}<span className="ds-visually-hidden">: {link.hint}</span>
           </Button>
         ) : l.row.label;
       },

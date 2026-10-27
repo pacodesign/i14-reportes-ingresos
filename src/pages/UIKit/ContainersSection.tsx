@@ -112,9 +112,9 @@ export function ContainersSection() {
         </div>
       </Tile>
 
-      <Tile span={12} title="Delegaciones o municipios" subtitle="Nivel 2: Cards anidadas para elementos repetibles" actions={<IconButton icon="more_vert" label="Más opciones" />}>
+      <Tile span={12} title="Municipios" subtitle="Nivel 2: Cards anidadas para elementos repetibles" actions={<IconButton icon="more_vert" label="Más opciones" />}>
         <div className={styles.nestedGrid}>
-          {['Delegación Norte', 'Delegación Centro', 'Delegación Oriente'].map((r, i) => (
+          {['Campeche', 'Carmen', 'Champotón'].map((r, i) => (
             <Card key={r} variant="filled">
               <div className={styles.cardBody}>
                 <Text variant="title-small">{r}</Text>

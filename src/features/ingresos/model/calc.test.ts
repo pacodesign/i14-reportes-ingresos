@@ -24,7 +24,7 @@ describe('fórmulas demostrativas', () => {
 
   it('una base sin información se propaga con su motivo', () => {
     expect(difference(ok(1), na('sin-informacion'))).toEqual(na('sin-informacion'));
-    expect(variationPct(na('no-aplica-delegacion'), ok(1))).toEqual(na('no-aplica-delegacion'));
+    expect(variationPct(na('no-aplica-municipio'), ok(1))).toEqual(na('no-aplica-municipio'));
   });
 
   it('suma ignora ausencias, pero si todo falta no devuelve 0', () => {

@@ -1,13 +1,13 @@
-import { FilterBar, Select, Tag } from '@ds/index';
+import { FilterBar, MultiSelect, Select, Tag } from '@ds/index';
 import { useGlobalFilters } from '../FiltersProvider';
-import { describePeriod, monthName } from '../model/filters';
+import { describeGeographies, describePeriod, monthName } from '../model/filters';
 
-/** Filtros globales: ejercicio, periodo (mes de corte), rubro y delegación. Se conservan entre pantallas. */
+/** Filtros globales: ejercicio, periodo (mes de corte), rubro y municipio. Se conservan entre pantallas. */
 export function GlobalFilterBar() {
   const { filters, periods, rubroOptions, geographyOptions, setFilters } = useGlobalFilters();
   const year = periods.find((p) => p.fiscalYear === filters.fiscalYear)!;
   const rubro = rubroOptions.find((o) => o.value === filters.rubroId)?.label;
-  const geo = geographyOptions.find((o) => o.value === filters.geographyId)?.label;
+  const geo = describeGeographies(filters.geographyIds, geographyOptions);
   const monthLabel = (m: number) =>
     year.lastRecordedMonth !== null && m > year.lastRecordedMonth ? `${monthName(m)} · sin recaudación` : monthName(m);
 
@@ -18,7 +18,7 @@ export function GlobalFilterBar() {
         <>
           Consultando <strong>{describePeriod(filters)}</strong>
           {rubro ? <> · rubro <strong>{rubro}</strong></> : ' · todos los rubros'}
-          {geo ? <> · <strong>{geo}</strong></> : ' · todas las delegaciones'}.
+          {geo ? <> · <strong>{geo}</strong></> : ' · todos los municipios'}.
         </>
       }
       actions={<Tag label="Datos de ejemplo" icon="science" />}
@@ -44,12 +44,13 @@ export function GlobalFilterBar() {
         options={rubroOptions}
         placeholder="Todos los rubros"
       />
-      <Select
-        label="Delegación"
-        value={filters.geographyId ?? ''}
-        onChange={(e) => setFilters({ geographyId: e.target.value || undefined })}
+      <MultiSelect
+        label="Municipio"
+        value={filters.geographyIds ?? []}
+        onChange={(ids) => setFilters({ geographyIds: ids.length ? ids : undefined })}
         options={geographyOptions}
-        placeholder="Todas las delegaciones"
+        emptyText="Todos los municipios"
+        countText={(n) => `${n} municipios`}
       />
     </FilterBar>
   );

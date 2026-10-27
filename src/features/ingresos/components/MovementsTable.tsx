@@ -11,7 +11,7 @@ export function MovementsTable({ list, caption }: { list: MovementList; caption:
   const columns: DataTableColumn<Row>[] = [
     { id: 'id', header: 'Movimiento (sintético)', rowHeader: true, cell: (r) => (r.sourceRecordId === 'total' ? `Total (${list.count} movimientos)` : <span className={styles.mono}>{r.sourceRecordId}</span>) },
     { id: 'mes', header: 'Mes', cell: (r) => (r.month ? monthName(r.month) : '') },
-    { id: 'geo', header: 'Delegación', cell: (r) => r.geographyLabel },
+    { id: 'geo', header: 'Municipio', cell: (r) => r.geographyLabel },
     { id: 'importe', header: 'Importe', numeric: true, cell: (r) => (r.amount === null ? formatCalc(list.total, 'amount') : formatAmount(r.amount)) },
   ];
   const rows: Row[] = [...list.items, { sourceRecordId: 'total', month: 0, geographyLabel: '', amount: list.total.value }];

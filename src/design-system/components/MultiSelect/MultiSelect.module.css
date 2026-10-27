@@ -1,0 +1,25 @@
+.root { position: relative; }
+.container { cursor: pointer; }
+.trigger {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+}
+.summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list { border: none; margin: 0; padding: var(--ds-space-2) var(--ds-space-2) 0; display: flex; flex-direction: column; }
+.option { padding-inline-end: var(--ds-space-2); }
+.actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-2);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: inherit;
+}

@@ -4,7 +4,7 @@ import { buildDataset, dataset as ds } from '../data/dataset';
 import { geographies, rubroLines } from '../data/structure';
 import { buildWorkbook, toExportTable } from '../export/exportXlsx';
 import { toCents } from './calc';
-import { buildComparativo, findLine, leavesOf } from './comparativo';
+import { buildComparativo, DETAIL_LEVELS, findLine, leavesOf, reportTree, selectLevels } from './comparativo';
 import { cellDetail } from './detail';
 import type { ComparativoQuery, ComparisonRow, ReportLine } from './types';
 
@@ -23,10 +23,10 @@ describe('dataset sintético', () => {
     expect(ds.classification.every((n) => n.mock)).toBe(true);
     expect(ds.geographies.every((g) => g.mock)).toBe(true);
   });
-  it('tiene al menos tres rubros, subniveles y dos delegaciones', () => {
+  it('tiene al menos tres rubros, subniveles y los 13 municipios de Campeche', () => {
     expect(rubroLines().length).toBeGreaterThanOrEqual(3);
     expect(ds.classification.some((n) => n.level === 'subconcepto')).toBe(true);
-    expect(geographies.length).toBeGreaterThanOrEqual(2);
+    expect(geographies.length).toBe(13);
   });
   it('las claves completas tienen 9 segmentos (formato observado del PIVOT)', () => {
     expect(ds.classification.every((n) => n.fullKey.split('.').length === 9)).toBe(true);
@@ -82,6 +82,51 @@ describe('agregación y reconciliación', () => {
   });
 });
 
+describe('concepto y subconcepto en el comparativo', () => {
+  it('cada clase = Σ conceptos y cada concepto = Σ subconceptos, en las tres medidas', () => {
+    const tree = reportTree(ds);
+    const rows = byId(buildComparativo(ds, q()).rows);
+    let checked = 0;
+    eachParent(tree, (line) => {
+      if (line.kind !== 'clase' && line.kind !== 'concepto') return;
+      for (const m of ['priorYear', 'estimated', 'actual'] as const) {
+        const kids = line.children!.map((c) => v(rows.get(c.id)![m])).filter((x): x is number => x !== null);
+        if (kids.length) expect(v(rows.get(line.id)![m])).toBeCloseTo(toCents(kids.reduce((a, b) => a + b, 0)), 2);
+      }
+      checked++;
+    });
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  it('las filas incluyen conceptos y subconceptos bajo su clase, con mayor profundidad', () => {
+    const rows = buildComparativo(ds, q()).rows;
+    const i = rows.findIndex((r) => r.lineId === 'l-1.1.02');
+    expect(rows[i + 1].kind).toBe('concepto');
+    expect(rows[i + 2].kind).toBe('subconcepto');
+    expect(rows[i + 2].depth).toBe(rows[i].depth + 2);
+  });
+});
+
+describe('niveles de detalle (selección múltiple)', () => {
+  it('muestra solo los niveles elegidos (más total y grupos) y recalcula la sangría', () => {
+    const rows = buildComparativo(ds, q()).rows;
+    const sel = selectLevels(rows, ['rubro', 'concepto']);
+    expect(new Set(sel.map((r) => r.kind))).toEqual(new Set(['total', 'grupo', 'rubro', 'concepto']));
+    const concepto = sel.find((r) => r.kind === 'concepto')!;
+    expect(concepto.depth).toBe(3); // total › grupo › rubro › concepto (tipo y clase ocultos)
+    expect(selectLevels(rows, []).every((r) => r.kind === 'total' || r.kind === 'grupo')).toBe(true);
+    expect(selectLevels(rows, DETAIL_LEVELS)).toHaveLength(rows.length);
+  });
+});
+
+describe('varios municipios', () => {
+  it('filtrar por dos municipios = suma de cada uno', () => {
+    const [a, b] = geographies;
+    const one = (ids: string[]) => v(buildComparativo(ds, q({ geographyIds: ids })).rows[0].actual)!;
+    expect(one([a.id, b.id])).toBeCloseTo(one([a.id]) + one([b.id]), 2);
+  });
+});
+
 describe('ausencias y casos de borde', () => {
   it('mes sin recaudación capturada → "sin información" y comparaciones no determinables', () => {
     const total = buildComparativo(ds, q({ month: 9, viewMode: 'monthly' })).rows[0];
@@ -130,13 +175,13 @@ describe('filtros', () => {
     }
   });
 
-  it('delegación: Σ delegaciones = total local; estimado y federales no aplican', () => {
+  it('municipio: Σ municipios = total local; estimado y federales no aplican', () => {
     const locales = byId(buildComparativo(ds, q()).rows).get('g-locales')!;
-    const perGeo = geographies.map((g) => byId(buildComparativo(ds, q({ geographyId: g.id })).rows));
+    const perGeo = geographies.map((g) => byId(buildComparativo(ds, q({ geographyIds: [g.id] })).rows));
     const sum = perGeo.reduce((a, rows) => a + v(rows.get('g-locales')!.actual)!, 0);
     expect(sum).toBeCloseTo(v(locales.actual)!, 2);
-    expect(perGeo[0].get('total')!.estimated).toEqual({ value: null, reason: 'no-aplica-delegacion' });
-    expect(perGeo[0].get('g-federales')!.actual).toEqual({ value: null, reason: 'no-aplica-delegacion' });
+    expect(perGeo[0].get('total')!.estimated).toEqual({ value: null, reason: 'no-aplica-municipio' });
+    expect(perGeo[0].get('g-federales')!.actual).toEqual({ value: null, reason: 'no-aplica-municipio' });
   });
 });
 
@@ -149,8 +194,12 @@ describe('detalle de cifra', () => {
     }
   });
   it('una hoja expone procedencia sintética', () => {
+    for (const id of ['l-1.1.02', 's-1.1.02.01.00']) {
+      const d = cellDetail(ds, q(), id, 'actual');
+      expect(d.records!.count).toBeGreaterThan(0);
+      expect(d.records!.sample[0]).toMatch(/^MOV-DEMO-/);
+    }
     const d = cellDetail(ds, q(), 'l-1.1.02', 'actual');
-    expect(d.records!.count).toBeGreaterThan(0);
     expect(d.records!.sample[0]).toMatch(/^MOV-DEMO-/);
   });
   it('una diferencia expone sus operandos', () => {

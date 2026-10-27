@@ -12,7 +12,7 @@ import { RubroSummaryTable } from '../../features/ingresos/components/RubroSumma
 import { useDataset } from '../../features/ingresos/DatasetProvider';
 import { describeScope, formatCalc, formatMillions, NA_EXPLANATION, NA_SHORT } from '../../features/ingresos/model/format';
 import { nodeForLine } from '../../features/ingresos/model/explorar';
-import { buildResumen } from '../../features/ingresos/model/resumen';
+import { buildResumen, type ResumenLine } from '../../features/ingresos/model/resumen';
 import type { Calc } from '../../features/ingresos/model/types';
 import { usePageTitle } from '../../shared/usePageTitle';
 
@@ -33,11 +33,11 @@ export function ResumenPage() {
   const [selected, setSelected] = useState<CellRef | null>(null);
 
   const query = useMemo(
-    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: filters.viewMode, rubroId: filters.rubroId, geographyId: filters.geographyId }),
+    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: filters.viewMode, rubroId: filters.rubroId, geographyIds: filters.geographyIds }),
     [filters],
   );
   const resumen = useMemo(() => buildResumen(dataset, query), [dataset, query]);
-  const { total, breakdown, comparativo, yearToDateThroughMonth } = resumen;
+  const { total, breakdown, nonBudget, comparativo, yearToDateThroughMonth } = resumen;
   const rubroLabel = rubroOptions.find((o) => o.value === filters.rubroId)?.label;
   const scope = describeScope(query);
   const y = filters.fiscalYear;
@@ -45,6 +45,18 @@ export function ResumenPage() {
 
   const comparativoHref = (patch: Partial<typeof filters> = {}) => `/comparativo?${writeFilters(params, { ...filters, ...patch })}`;
   const breakdownTitle = rubroLabel ? `Resumen de ${rubroLabel}` : 'Resumen por rubro';
+  const exploreHref = (nodeId: string) => {
+    const p = writeFilters(params, { ...filters, rubroId: undefined });
+    p.set('nodo', nodeId);
+    return `/explorar?${p}`;
+  };
+  /** Rubros con equivalente en el comparativo → comparativo filtrado; el 8 (grupo) y los niveles inferiores → exploración. */
+  const linkFor = (l: ResumenLine) => {
+    if (!l.hasDetail) return null;
+    if (rubroOptions.some((o) => o.value === l.row.lineId)) return { href: comparativoHref({ rubroId: l.row.lineId }), hint: 'ver en el comparativo' };
+    const node = l.code ?? nodeForLine(dataset, l.row.lineId);
+    return node ? { href: exploreHref(node), hint: 'ver su composición' } : null;
+  };
   const detailBtn = (column: CellRef['column'], what: string) => (
     <Button
       variant="text"
@@ -118,7 +130,7 @@ export function ResumenPage() {
         <Tile
           span={12}
           title={`${breakdownTitle} · ${scope}`}
-          subtitle="Cifras en pesos. Selecciona un rubro para abrirlo en el comparativo, o una cifra para ver su detalle."
+          subtitle={rubroLabel ? 'Cifras en pesos. Selecciona un concepto para ver su composición, o una cifra para ver su detalle.' : 'Rubros presupuestarios del Clasificador por Rubros de Ingresos, en pesos. Selecciona un rubro para abrirlo, o una cifra para ver su detalle.'}
           actions={<Tag label="Datos de demostración" icon="science" tone="warning" />}
         >
           <RubroSummaryTable
@@ -126,7 +138,7 @@ export function ResumenPage() {
             total={total}
             fiscalYear={y}
             caption={`${breakdownTitle}, ${scope}`}
-            comparativoHref={(id) => (breakdown.find((b) => b.row.lineId === id)?.row.kind === 'rubro' ? comparativoHref({ rubroId: id }) : null)}
+            linkFor={linkFor}
             selected={selected}
             onSelect={setSelected}
           />
@@ -134,6 +146,27 @@ export function ResumenPage() {
             Indicadores en millones de pesos (redondeados); la cifra exacta está en el detalle y en el comparativo. <strong>Avance del periodo</strong> = recaudado ÷ Ley estimada del mismo periodo × 100. <strong>Avance anual</strong> = recaudado acumulado ÷ Ley estimada de enero a diciembre × 100. Fórmulas de demostración, no aprobadas por la DGI. <strong>N/D</strong>: no determinable.
           </Text>
         </Tile>
+
+        {nonBudget && (
+          <Tile
+            span={12}
+            title={`Ingresos no presupuestarios · ${scope}`}
+            subtitle="Fuera del total presupuestario: no forman parte del comparativo ni de la Ley de Ingresos, por eso no tienen estimado ni avance."
+            actions={<Tag label="Datos de demostración" icon="science" tone="warning" />}
+          >
+            <RubroSummaryTable
+              lines={nonBudget.lines}
+              total={nonBudget.total}
+              fiscalYear={y}
+              caption={`Ingresos no presupuestarios, ${scope}`}
+              linkFor={() => null}
+              onSelect={() => {}}
+            />
+            <Text variant="body-small" color="on-surface-variant">
+              Cobros no presupuestarios de ejemplo (equivalen al momento "7 Cobros de Ingresos No Presupuestarios" del origen). <strong>N/D</strong> en estimado y avance: no aplica Ley de Ingresos.
+            </Text>
+          </Tile>
+        )}
       </BentoGrid>
 
       <CifraDetailPanel

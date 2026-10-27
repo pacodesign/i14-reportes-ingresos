@@ -67,10 +67,18 @@ const rows = await table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) =
   cells: [...tr.querySelectorAll('td')].map((td) => (td.querySelector('button') ? td.querySelector('button').firstChild.textContent : td.innerText.split('\n')[0])),
 })));
 const rubros = rows.slice(0, -1);
-check('Desglose: 5 rubros + total', rubros.length === 5 && rows.at(-1).label === T, rows.map((r) => r.label).join(' | '));
-check('Desglose: cada rubro = su fila del comparativo', rubros.every((r) => comp[r.label] && r.cells[0] === comp[r.label][2] && r.cells[1] === comp[r.label][1]));
-const sum = rubros.reduce((a, r) => a + num(r.cells[0]), 0);
+check('Desglose: 10 rubros presupuestarios del CRI (0–9) + total', rubros.length === 10 && rubros.every((r, i) => r.label.startsWith(`${i} · `)) && rows.at(-1).label === T, rows.map((r) => r.label).join(' | '));
+// Equivalencia con el comparativo: el rubro 8 es el grupo de participaciones y aportaciones.
+const compLabel = (l) => (l.startsWith('8 · ') ? 'Participaciones, aportaciones, convenios, incentivos y fondos distintos de aportaciones' : l.replace(/^\d · /, ''));
+const withData = rubros.filter((r) => r.cells[0] !== 'Sin información');
+check('Desglose: cada rubro con datos = su fila del comparativo', withData.length === 6 && withData.every((r) => comp[compLabel(r.label)] && r.cells[0] === comp[compLabel(r.label)][2] && r.cells[1] === comp[compLabel(r.label)][1]), withData.map((r) => r.label.slice(0, 3)).join(' '));
+check('Desglose: rubros 2, 3, 7 y 9 en "Sin información"', ['2', '3', '7', '9'].every((c) => rubros.find((r) => r.label.startsWith(`${c} · `)).cells[0] === 'Sin información'));
+const sum = rubros.reduce((a, r) => a + (/\d/.test(r.cells[0]) ? num(r.cells[0]) : 0), 0);
 check('Desglose: Σ rubros = total', Math.abs(sum - act) < 0.011, `${sum} vs ${act}`);
+const nbTable = p.getByRole('table', { name: /Ingresos no presupuestarios/ });
+const nb = await nbTable.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => ({ label: tr.querySelector('th').innerText.trim(), cells: [...tr.querySelectorAll('td')].map((td) => td.innerText.split('\n')[0]) })));
+check('No presupuestarios: A–D + total, en bloque aparte', nb.length === 5 && ['A', 'B', 'C', 'D'].every((c, i) => nb[i].label.startsWith(`${c} · `)), nb.map((r) => r.label.slice(0, 1)).join(' '));
+check('No presupuestarios: Σ = su total y estimado N/D', Math.abs(nb.slice(0, 4).reduce((a, r) => a + num(r.cells[0]), 0) - num(nb[4].cells[0])) < 0.011 && nb[0].cells[1] === 'N/D');
 await p.screenshot({ path: OUT + 'f3-resumen-1440.png', fullPage: true });
 
 // Detalle desde KPI y desde celda
@@ -103,7 +111,7 @@ await p.getByRole('button', { name: 'Ver comparativo completo' }).or(p.getByRole
 await p.waitForURL(/comparativo\?.*rubro=r-1/);
 check('CTA "Ver comparativo completo" conserva filtros', /vista=mensual/.test(p.url()));
 
-// Parcial y delegación
+// Parcial y municipio
 await p.goto(BASE + '/resumen?ejercicio=2026&periodo=9&vista=acumulado');
 await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();
 check('Septiembre acumulado: aviso parcial', await p.getByText('Periodo parcial').isVisible());
@@ -111,9 +119,13 @@ check('Parcial: avance del periodo N/D', (await kpiValue(p, 'Avance')) === 'N/D'
 const sec2 = await kpi(p, 'Avance').getByText(/^Anual/).locator('..').innerText();
 check('Parcial: avance anual sí se muestra', /\d/.test(sec2), sec2);
 await p.screenshot({ path: OUT + 'f3-parcial.png' });
-await p.goto(BASE + '/resumen?ejercicio=2026&periodo=7&vista=acumulado&geo=del-a');
+await p.goto(BASE + '/resumen?ejercicio=2026&periodo=7&vista=acumulado&geo=mun-campeche');
 await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();
-check('Delegación: estimado y avance N/D con aviso', (await kpiValue(p, 'Ley de Ingresos estimada')) === 'N/D' && (await kpiValue(p, 'Avance')) === 'N/D' && (await p.getByText('Consulta por delegación').isVisible()));
+check('Municipio: estimado y avance N/D con aviso', (await kpiValue(p, 'Ley de Ingresos estimada')) === 'N/D' && (await kpiValue(p, 'Avance')) === 'N/D' && (await p.getByText('Consulta por municipio').isVisible()));
+await p.getByRole('button', { name: /^Municipio:/ }).click();
+const munOpts = await p.getByRole('region', { name: 'Municipio' }).getByRole('checkbox').evaluateAll((els) => els.map((e) => e.closest('label').lastElementChild.textContent.trim()));
+check('Filtro "Municipio" (multiselect) con los 13 municipios de Campeche', munOpts.length === 13 && munOpts.includes('Campeche') && munOpts.includes('Carmen') && munOpts.includes('Dzitbalché'), munOpts.join(', '));
+await p.keyboard.press('Escape');
 await p.goto(BASE + '/resumen?ejercicio=2026&periodo=9&vista=mensual');
 await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();
 check('Mes sin captura: recaudación "Sin información"', (await kpiValue(p, 'Recaudación')) === 'Sin información');

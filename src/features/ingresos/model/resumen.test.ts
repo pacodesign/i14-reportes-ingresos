@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dataset as ds } from '../data/dataset';
-import { geographies, rubroLines } from '../data/structure';
+import { geographies } from '../data/structure';
 import { toCents } from './calc';
 import { buildComparativo } from './comparativo';
 import { buildResumen } from './resumen';
@@ -9,26 +9,67 @@ import type { ComparativoQuery } from './types';
 const q = (over: Partial<ComparativoQuery> = {}): ComparativoQuery => ({ fiscalYear: 2026, month: 7, viewMode: 'cumulative', ...over });
 
 describe('resumen ejecutivo = mismas cifras que el comparativo', () => {
-  for (const query of [q(), q({ viewMode: 'monthly', month: 3 }), q({ month: 9 }), q({ rubroId: 'r-4' }), q({ geographyId: geographies[0].id })]) {
+  for (const query of [q(), q({ viewMode: 'monthly', month: 3 }), q({ month: 9 }), q({ rubroId: 'r-4' }), q({ geographyIds: [geographies[0].id] })]) {
     it(`KPI y desglose coinciden con las filas del comparativo (${JSON.stringify(query)})`, () => {
       const r = buildResumen(ds, query);
       const rows = new Map(buildComparativo(ds, query).rows.map((x) => [x.lineId, x]));
       expect(r.total.row).toEqual(rows.get(r.total.row.lineId));
-      for (const b of r.breakdown) expect(b.row).toEqual(rows.get(b.row.lineId));
+      // La etiqueta del resumen lleva la clave CRI ("1 · Impuestos"); las cifras son las de la fila del comparativo.
+      for (const b of r.breakdown.filter((x) => x.hasDetail)) expect({ ...b.row, label: '' }).toEqual({ ...rows.get(b.row.lineId)!, label: '' });
     });
   }
 
-  it('sin filtro, el desglose es por rubro y suma el total', () => {
+  it('sin filtro, el desglose son los 10 rubros presupuestarios del CRI (0–9) y suma el total', () => {
     const r = buildResumen(ds, q());
-    expect(r.breakdown.map((b) => b.row.lineId)).toEqual(rubroLines().map((l) => l.id));
-    const sum = toCents(r.breakdown.reduce((a, b) => a + b.row.actual.value!, 0));
+    expect(r.breakdown.map((b) => b.code)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    const sum = toCents(r.breakdown.reduce((a, b) => a + (b.row.actual.value ?? 0), 0));
     expect(sum).toBeCloseTo(r.total.row.actual.value!, 2);
+  });
+
+  it('rubros sin línea en el comparativo (2, 3, 7, 9) → sin información y sin detalle', () => {
+    const r = buildResumen(ds, q());
+    for (const code of ['2', '3', '7', '9']) {
+      const l = r.breakdown.find((b) => b.code === code)!;
+      expect(l.row.actual).toEqual({ value: null, reason: 'sin-informacion' });
+      expect(l.hasDetail).toBe(false);
+    }
+  });
+
+  it('rubro 8 = grupo de participaciones y aportaciones del comparativo; 0 y 5 con datos de ejemplo', () => {
+    const r = buildResumen(ds, q());
+    const rows = new Map(buildComparativo(ds, q()).rows.map((x) => [x.lineId, x]));
+    expect(r.breakdown.find((b) => b.code === '8')!.row.actual).toEqual(rows.get('g-federales')!.actual);
+    for (const code of ['0', '5']) expect(r.breakdown.find((b) => b.code === code)!.row.actual.value).toBeGreaterThan(0);
   });
 
   it('con filtro de rubro, el desglose baja un nivel', () => {
     const r = buildResumen(ds, q({ rubroId: 'r-1' }));
     expect(r.total.row.lineId).toBe('r-1');
     expect(r.breakdown.every((b) => b.row.kind === 'tipo')).toBe(true);
+  });
+});
+
+describe('ingresos no presupuestarios (S-28)', () => {
+  it('cuatro rubros A–D, fuera del total presupuestario', () => {
+    const r = buildResumen(ds, q());
+    expect(r.nonBudget!.lines.map((l) => l.code)).toEqual(['A', 'B', 'C', 'D']);
+    const presup = toCents(r.breakdown.reduce((a, b) => a + (b.row.actual.value ?? 0), 0));
+    expect(presup).toBeCloseTo(r.total.row.actual.value!, 2); // el bloque no presupuestario no entra
+    const nb = toCents(r.nonBudget!.lines.reduce((a, l) => a + l.row.actual.value!, 0));
+    expect(nb).toBeCloseTo(r.nonBudget!.total.row.actual.value!, 2);
+  });
+
+  it('sin Ley estimada ni avance; sí comparación contra el año anterior', () => {
+    const l = buildResumen(ds, q()).nonBudget!.lines[0];
+    expect(l.row.estimated).toEqual({ value: null, reason: 'sin-ley-estimada' });
+    expect(l.progressPeriod.value).toBeNull();
+    expect(l.row.pctPrior.value).not.toBeNull();
+  });
+
+  it('respeta el periodo: mes sin captura → sin información; con filtro de municipio → N/D; con filtro de rubro no aparece', () => {
+    expect(buildResumen(ds, q({ month: 9, viewMode: 'monthly' })).nonBudget!.total.row.actual.value).toBeNull();
+    expect(buildResumen(ds, q({ geographyIds: [geographies[0].id] })).nonBudget!.lines[0].row.actual).toEqual({ value: null, reason: 'no-aplica-municipio' });
+    expect(buildResumen(ds, q({ rubroId: 'r-1' })).nonBudget).toBeNull();
   });
 });
 
@@ -66,8 +107,8 @@ describe('avance (S-16)', () => {
   });
 
   it('por delegación: sin estimado → ambos avances N/D', () => {
-    const t = buildResumen(ds, q({ geographyId: geographies[1].id })).total;
+    const t = buildResumen(ds, q({ geographyIds: [geographies[1].id] })).total;
     expect(t.progressPeriod.value).toBeNull();
-    expect(t.progressAnnual).toEqual({ value: null, reason: 'no-aplica-delegacion' });
+    expect(t.progressAnnual).toEqual({ value: null, reason: 'no-aplica-municipio' });
   });
 });

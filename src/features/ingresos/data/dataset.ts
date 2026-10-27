@@ -1,5 +1,5 @@
 import type { ClassificationNode, Coverage, Dataset, EstimateFact, ReportLine, RevenueFact } from '../model/types';
-import { geographies, leafConfigs, reportStructure, type LeafConfig } from './structure';
+import { CRI_RUBROS, geographies, leafConfigs, NON_BUDGET_ANNUAL, reportStructure, type LeafConfig } from './structure';
 
 /**
  * FUENTE ÚNICA de datos de demostración para todas las vistas y exportaciones.
@@ -33,6 +33,18 @@ function rng(seed: number) {
 }
 
 const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** Reparte un importe entre los municipios (pesos ficticios ± ruido); el último recibe el residuo para que Σ = total. */
+function splitByMunicipio(total: number, rand: () => number): Array<{ geographyId: string; amount: number }> {
+  const w = geographies.map((g) => g.weight * (0.8 + rand() * 0.4));
+  const sum = w.reduce((a, b) => a + b, 0);
+  let assigned = 0;
+  return geographies.map((g, i) => {
+    const amount = i === geographies.length - 1 ? cents(total - assigned) : cents((total * w[i]) / sum);
+    assigned = cents(assigned + amount);
+    return { geographyId: g.id, amount };
+  });
+}
 const segment = (i: number) => String(i).padStart(2, '0');
 
 /**
@@ -40,7 +52,8 @@ const segment = (i: number) => String(i).padStart(2, '0');
  * (allí Participaciones y Aportaciones aparecen como "rubros"). Nombre CRI del rubro 8 (S-21).
  */
 const CLASSIFICATION_LABELS: Record<string, string> = {
-  '8': 'Participaciones, Aportaciones, Convenios, Incentivos derivados de la colaboración fiscal y Fondos distintos de aportaciones',
+  ...Object.fromEntries(CRI_RUBROS.filter((r) => r.presupuestario).map((r) => [r.code, r.label])),
+  '0.1': 'Endeudamiento Interno',
   '8.1': 'Participaciones',
   '8.2': 'Aportaciones',
 };
@@ -48,13 +61,13 @@ const CLASSIFICATION_LABELS: Record<string, string> = {
 /** Clasificación: rubro/tipo/clase de la estructura + conceptos y subconceptos de ejemplo. */
 function buildClassification(): ClassificationNode[] {
   const nodes = new Map<string, ClassificationNode>();
-  const fullKey = (id: string, federal: boolean) => {
+  const fullKey = (id: string) => {
     const [r, t, c = '00', co = '00', sc = '00'] = id.split('.');
-    // CI.TI.TF.FE · 1 presupuestario · 1 corriente · TF/FE según origen (formato observado; valores de ejemplo).
-    return `1.1.${federal ? '1.5' : '1.1'}.${r}.${t}.${c}.${co}.${sc}`;
+    // CI.TI.TF.FE · 1 presupuestario · TI 1 corriente / 3 financiamiento · TF/FE federal (5) o local (1). Formato observado; valores de ejemplo.
+    return `1.${r === '0' ? '3' : '1'}.${r === '8' ? '1.5' : '1.1'}.${r}.${t}.${c}.${co}.${sc}`;
   };
-  const add = (id: string, label: string, level: ClassificationNode['level'], parentId: string | null, federal: boolean) => {
-    if (!nodes.has(id)) nodes.set(id, { id, label: CLASSIFICATION_LABELS[id] ?? label, level, parentId, fullKey: fullKey(id, federal), mock: true });
+  const add = (id: string, label: string, level: ClassificationNode['level'], parentId: string | null) => {
+    if (!nodes.has(id)) nodes.set(id, { id, label: CLASSIFICATION_LABELS[id] ?? label, level, parentId, fullKey: fullKey(id), mock: true });
   };
   const walk = (line: ReportLine, rubroLabel?: string, tipoLabel?: string) => {
     if (line.kind === 'rubro') rubroLabel = line.label;
@@ -62,13 +75,13 @@ function buildClassification(): ClassificationNode[] {
     const cfg = (line as ReportLine & { config?: LeafConfig }).config;
     if (cfg) {
       const [r, t] = cfg.prefix.split('.');
-      add(r, rubroLabel ?? r, 'rubro', null, !!cfg.federal);
-      add(`${r}.${t}`, tipoLabel ?? rubroLabel ?? `${r}.${t}`, 'tipo', r, !!cfg.federal);
-      add(cfg.prefix, cfg.label, 'clase', `${r}.${t}`, !!cfg.federal);
+      add(r, rubroLabel ?? r, 'rubro', null);
+      add(`${r}.${t}`, tipoLabel ?? rubroLabel ?? `${r}.${t}`, 'tipo', r);
+      add(cfg.prefix, cfg.label, 'clase', `${r}.${t}`);
       for (let i = 1; i <= cfg.concepts; i++) {
         const co = `${cfg.prefix}.${segment(i)}`;
-        add(co, `Concepto de ejemplo ${segment(i)}`, 'concepto', cfg.prefix, !!cfg.federal);
-        add(`${co}.00`, `Subconcepto de ejemplo ${segment(i)}.00`, 'subconcepto', co, !!cfg.federal);
+        add(co, `Concepto de ejemplo ${segment(i)}`, 'concepto', cfg.prefix);
+        add(`${co}.00`, `Subconcepto de ejemplo ${segment(i)}.00`, 'subconcepto', co);
       }
     }
     line.children?.forEach((c) => walk(c, rubroLabel, tipoLabel));
@@ -105,12 +118,12 @@ function buildFacts(classification: ClassificationNode[]) {
         // Recaudación = estimado del mes ± 15 %; "Otros aprovechamientos" recauda sin estimado (caso de borde).
         const base = cfg.edge === 'estimado-cero' ? 150_000 + rand() * 250_000 : (annual * weights[month - 1]) / wSum;
         const total = base * (0.85 + rand() * 0.3);
-        if (cfg.federal) {
+        if (cfg.sinMunicipio) {
           revenue.push({ sourceRecordId: `MOV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, amount: cents(total) });
         } else {
-          const splitA = cents(total * (0.5 + rand() * 0.2));
-          revenue.push({ sourceRecordId: `MOV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, geographyId: geographies[0].id, amount: splitA });
-          revenue.push({ sourceRecordId: `MOV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, geographyId: geographies[1].id, amount: cents(cents(total) - splitA) });
+          for (const part of splitByMunicipio(cents(total), rand)) {
+            revenue.push({ sourceRecordId: `MOV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, ...part });
+          }
         }
       }
     }
@@ -128,16 +141,26 @@ function buildFacts(classification: ClassificationNode[]) {
       const base = cfg.edge === 'estimado-cero' ? 150_000 + randPool() * 250_000 : (share * weights[month - 1]) / wSum;
       const total = cents(base * (0.85 + randPool() * 0.3));
       const id = () => `MOV-DEMO-${String(++seq).padStart(6, '0')}`;
-      if (cfg.federal) {
+      if (cfg.sinMunicipio) {
         pool.push({ sourceRecordId: id(), fiscalYear: CURRENT_YEAR, month, classificationId: sub, amount: total });
       } else {
-        const splitA = cents(total * (0.5 + randPool() * 0.2));
-        pool.push({ sourceRecordId: id(), fiscalYear: CURRENT_YEAR, month, classificationId: sub, geographyId: geographies[0].id, amount: splitA });
-        pool.push({ sourceRecordId: id(), fiscalYear: CURRENT_YEAR, month, classificationId: sub, geographyId: geographies[1].id, amount: cents(total - splitA) });
+        for (const part of splitByMunicipio(total, randPool)) pool.push({ sourceRecordId: id(), fiscalYear: CURRENT_YEAR, month, classificationId: sub, ...part });
       }
     }
   }
-  return { revenue, estimates, pool };
+  // No presupuestarios (A–D): cobros de TODOS los meses de cada ejercicio; las consultas solo ven los
+  // meses con recaudación registrada (cobertura), así que procesar un periodo también los revela.
+  const randNb = rng(SEED + 3);
+  const nonBudget: RevenueFact[] = [];
+  for (const cov of coverage) {
+    for (const [code, annual] of Object.entries(NON_BUDGET_ANNUAL)) {
+      const base = cov.fiscalYear === CURRENT_YEAR ? annual : annual / 1.05;
+      for (const month of cov.estimateMonths) {
+        nonBudget.push({ sourceRecordId: `NP-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: code, amount: cents((base / 12) * (0.75 + randNb() * 0.5)) });
+      }
+    }
+  }
+  return { revenue, estimates, pool, nonBudget };
 }
 
 /** Genera el dataset completo; mismo resultado en cada llamada (semilla fija). */
@@ -150,7 +173,7 @@ export function buildSource(): { dataset: Dataset; pool: RevenueFact[] } {
   const classification = buildClassification();
   const facts = buildFacts(classification);
   return {
-    dataset: { structure: reportStructure, classification, geographies, revenue: facts.revenue, estimates: facts.estimates, coverage, mock: true },
+    dataset: { structure: reportStructure, classification, geographies, revenue: facts.revenue, estimates: facts.estimates, coverage, nonBudgetRevenue: facts.nonBudget, mock: true },
     pool: facts.pool,
   };
 }

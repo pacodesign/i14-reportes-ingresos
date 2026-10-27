@@ -281,6 +281,8 @@ Import: `import { Button, TextField, … } from '@ds/index'`. Los iconos son **M
 | **KpiTile** *(I-14)* | `label`, `value: string \| null`, `secondary?: { label, value }`, `supportingText`, `emptyText` (default "Sin información"; p. ej. "N/D"), `icon`, `meta`, `action`, `span` (default 3), `headingLevel` | Indicador clave: **es un Tile** (nivel 1), va directo en el `BentoGrid`, nunca dentro de otro tile. `value=null` muestra `emptyText`, **nunca 0**. `secondary` = la misma métrica con otra base (p. ej. avance anual), en title-large con su etiqueta. `action` al pie (Button text). |
 | **SegmentedButton** *(I-14)* | `label` (+ `labelHidden`), `options: { value, label, icon?, disabled? }[]`, `value`, `onChange` | Selección única entre 2–4 vistas hermanas (Mensual / Acumulado). Radios nativos en `fieldset`: un tab stop, flechas para cambiar. Seleccionado en primary-container con check. |
 | **FilterBar** *(I-14)* | `aria-label`, `children` (controles), `actions`, `summary` | Agrupa filtros (Select, SegmentedButton) en línea con acciones al final (Exportar). `summary` dice en texto qué se está consultando y se anuncia (`aria-live`). En compact los controles van a ancho completo. |
+| **MultiSelect** *(I-14)* | `label`, `options`, `value: string[]`, `onChange`, `emptyText`, `countText(n)`, `supportingText`, `fullWidth` | Selección múltiple en lista desplegable con la anatomía de `Select` (outlined, label flotante). Resumen visible: ninguno → `emptyText` ("Todos los municipios"), 1–2 → nombres, 3+ → `countText`. Abre un `Popover` (alineado hacia donde cabe) con casillas en `fieldset`, "Elegir todos" y "Limpiar"; Esc o clic fuera cierran y devuelven el foco. Estado local inmediato: no parpadea si el valor externo llega en una transición (URL). |
+| **FilterChipGroup** *(I-14)* | `label`, `options`, `value: string[]`, `onChange` | Selección múltiple con **chips de filtro** (`aria-pressed`, check al estar activos) en un `fieldset` con leyenda. Para conjuntos cortos y visibles (niveles de detalle); el resultado conserva el orden de `options`. |
 | **SidePanel** *(I-14)* | `open`, `onClose`, `title`, `subtitle`, `children`, `footer`, `width` (400px), `headingLevel` | Panel lateral **no modal** (M3 side sheet estándar) para el detalle de una cifra: la página sigue usable. Al abrir, foco al título; Esc dentro del panel o "Cerrar panel" lo cierran y devuelven el foco al control de origen. El layout fija `--ds-side-panel-top` (alto de la barra). Oculto al imprimir. |
 
 ### Pendientes (roadmap del UI Kit)
@@ -338,15 +340,15 @@ Componentes de negocio en `src/features/<feature>/components/`. Se construyen **
 | Pieza | Uso / reglas |
 |---|---|
 | `FiltersProvider` (`features/filters`) | Fuente única de ejercicio, periodo (mes de corte), rubro y geografía. **La URL manda** (`?ejercicio=&periodo=&rubro=&geo=`); una ruta sin filtros toma la última selección (sessionStorage, solo navegación) y la escribe en la URL. Valores no disponibles se normalizan (mes inexistente → último mes disponible del ejercicio). |
-| `GlobalFilterBar` | FilterBar en la cabecera del contenido de todas las pantallas: Ejercicio fiscal · Periodo (mes; los meses sin recaudación dicen "· sin recaudación") · Rubro · Delegación, y resumen legible de la consulta. |
+| `GlobalFilterBar` | FilterBar en la cabecera del contenido de todas las pantallas: Ejercicio fiscal · Periodo (mes; los meses sin recaudación dicen "· sin recaudación") · Rubro · **Municipio (`MultiSelect`)**, y resumen legible de la consulta. |
 
 ### 13.4 Comparativo (Fase 2)
 
 | Pieza | Uso / reglas |
 |---|---|
 | `ComparativoTable` | `DataTable` con las 8 columnas del comparativo de referencia (orden y encabezados literales, años dinámicos). Cada cifra es un `DataTableCellButton`. Tipos de fila: total → total, grupo/rubro → subtotal, tipo → emphasis, clase → data. |
-| Opciones | Tile `tonal` con `FilterBar`: Vista (Mensual / Acumulado, en la URL `?vista=`), Nivel de detalle (Rubro / Tipo / Clase) y **Exportar a Excel** (única acción `filled`). |
-| Avisos | `MessageBanner` en un tile propio, solo cuando aplican: **advertencia** "Periodo parcial"; **información** "Sin recaudación registrada", "Consulta por delegación", "Sin datos de {año−1}". |
+| Opciones | Tile `tonal` con `FilterBar`: Vista (Mensual / Acumulado, en la URL `?vista=`), **Nivel de detalle con `FilterChipGroup`** (Rubro · Tipo · Clase · Concepto · Subconcepto, selección múltiple; total y grupos siempre visibles; sangría según niveles visibles) y **Exportar a Excel** (única acción `filled`). |
+| Avisos | `MessageBanner` en un tile propio, solo cuando aplican: **advertencia** "Periodo parcial"; **información** "Sin recaudación registrada", "Consulta por municipio", "Sin datos de {año−1}". |
 | `CifraDetailPanel` | `SidePanel` 440px: valor (o N/D con su explicación), Tag "Dato de demostración", ejercicio, periodo, cobertura, filtros, cálculo/fórmula (con la advertencia de que es demostrativa), operandos de diferencias y %, **composición** (DataTable con fila "Suma" que reconcilia) y procedencia sintética. No cambia filtros ni navega. |
 | Leyenda | Bajo la tabla: qué significan N/D y Sin información. |
 | Exportación | XLSX real (ExcelJS, carga diferida): primera fila **DEMOSTRACIÓN**, título y filtros, mismas filas visibles y cifras; números con formato `#,##0.00`, subtotales en negritas, sangría por nivel, encabezado inmovilizado. |
@@ -358,18 +360,19 @@ Componentes de negocio en `src/features/<feature>/components/`. Se construyen **
 |---|---|
 | Estructura | `PageHeader` con CTA **"Ver comparativo completo"** (única acción `filled`) → tile `tonal` con Vista → `ConsultaNotices` → 4 `KpiTile` (span 3) → tile del desglose. |
 | KPI | Ley de Ingresos estimada · Recaudación · Avance (periodo + `secondary` anual) · Contra {año−1}. Importes en millones (1 decimal); ausencias con `emptyText` = "Sin información"/"N/D" y su explicación como apoyo. Acción "Ver detalle" (abre `CifraDetailPanel` del total) o "Ver en el comparativo". |
-| `RubroSummaryTable` | `DataTable` denso: Rubro (enlace al comparativo filtrado, texto oculto "ver en el comparativo") · Recaudado · Estimado · Avance del periodo · Avance anual (cifra + `LinearProgress` limitado a 0–100) · % vs. {año−1}. Cifras accionables con `DataTableCellButton`; última fila = total. |
+| `RubroSummaryTable` | `DataTable` denso: Rubro · Recaudado · Estimado · Avance del periodo · Avance anual (cifra + `LinearProgress` limitado a 0–100) · % vs. {año−1}; última fila = total. Sin filtro: **los 10 rubros presupuestarios del CRI (0–9) con su clave**; nombre de fila = enlace (comparativo filtrado, o exploración para el 8) con texto oculto; los nombres largos se parten en líneas (máx. 28rem). Cifras accionables (`DataTableCellButton`) solo si la fila tiene línea en el comparativo; si no, texto atenuado. |
+| Bloque no presupuestario | Segundo tile "Ingresos no presupuestarios" con la misma tabla (A–D + total), **fuera del total presupuestario**; estimado y avances en N/D (no aplica Ley de Ingresos); sin enlaces ni panel. Solo sin filtro de rubro. |
 | Sobriedad | Sin gráficas decorativas, alertas, semáforos ni proyecciones; el color no codifica desempeño (la barra es siempre primary). |
 
 ### 13.6 Exploración y trazabilidad (Fase 4)
 
 | Pieza | Uso / reglas |
 |---|---|
-| Estructura | `Breadcrumbs` (Todos los rubros › … › nodo, sobre el lienzo) → `PageHeader` (+ "Volver al comparativo" si se llegó desde una cifra) → tile `tonal` con Vista, **Desglose** (Clasificador / Por delegación) y "Subir un nivel" → `ConsultaNotices` → tile del nivel → (último nivel) tile de movimientos. |
-| URL | `?nodo=` (`raiz` = todos los rubros), `?desglose=delegacion`, `?desde=lineId:columna` (origen en el comparativo). Al volver, el comparativo recibe `?celda=lineId:columna`: la cifra queda **resaltada y enfocada** (sin reabrir el panel) y la tabla se desplaza hasta ella. |
+| Estructura | `Breadcrumbs` (Todos los rubros › … › nodo, sobre el lienzo) → `PageHeader` (+ "Volver al comparativo" si se llegó desde una cifra) → tile `tonal` con Vista, **Desglose** (Clasificador / Por municipio) y "Subir un nivel" → `ConsultaNotices` → tile del nivel → (último nivel) tile de movimientos. |
+| URL | `?nodo=` (`raiz` = todos los rubros), `?desglose=municipio`, `?desde=lineId:columna` (origen en el comparativo). Al volver, el comparativo recibe `?celda=lineId:columna`: la cifra queda **resaltada y enfocada** (sin reabrir el panel) y la tabla se desplaza hasta ella. |
 | `ExploreTable` | Mismas 7 columnas que el comparativo (`COMPARISON_COLUMNS`). Nombre de fila = enlace "ver su composición" (texto oculto) si hay nivel inferior; clave sintética bajo el nombre; **última fila = el propio nodo** ("Total · …"), Σ filas = total. |
-| `ExploreDetailPanel` | Valor, ejercicio, periodo, nivel, clave sintética, delegación, cálculo, **desagregación explicada** ("Suma de N conceptos del clasificador de ejemplo", "Sin delegación asignada…"), operandos de diferencias/% y composición con fila "Suma". Acciones: "Ver su composición", "Ver en el comparativo". |
-| Último nivel | `MessageBanner` informativo "Último nivel del clasificador" con acción "Ver por delegación"; la tabla conserva la fila del propio nodo. `MovementsTable`: movimiento (mono), mes, delegación, importe y fila total; aviso de muestra parcial y de datos sintéticos. |
+| `ExploreDetailPanel` | Valor, ejercicio, periodo, nivel, clave sintética, municipio, cálculo, **desagregación explicada** ("Suma de N conceptos del clasificador de ejemplo", "Sin municipio asignado…"), operandos de diferencias/% y composición con fila "Suma". Acciones: "Ver su composición", "Ver en el comparativo". |
+| Último nivel | `MessageBanner` informativo "Último nivel del clasificador" con acción "Ver por municipio"; la tabla conserva la fila del propio nodo. `MovementsTable`: movimiento (mono), mes, municipio, importe y fila total; aviso de muestra parcial y de datos sintéticos. |
 | Comparativo / Resumen | `CifraDetailPanel` añade **"Explorar composición"** (abre el nodo equivalente con los mismos filtros). |
 
 ### 13.7 Actualización simulada (Fase 5)
@@ -388,6 +391,8 @@ Componentes de negocio en `src/features/<feature>/components/`. Se construyen **
 
 | Fecha | Cambio |
 |---|---|
+| 2026-10-20 | v1.6 · Nuevos `MultiSelect` y `FilterChipGroup`. Municipio global de selección múltiple. Comparativo con niveles de detalle en chips (hasta concepto y subconcepto). **Corrección `Popover`**: un clic sobre texto no enfocable dentro del popover (p. ej. la etiqueta de una casilla) ya no lo cierra por pérdida de foco. `Tile` deja ver un popover abierto (`:has([data-ds-popover])`). |
+| 2026-10-20 | v1.5 · Ajuste post-fases — Dimensión **Municipio** (13 municipios de Campeche) en filtro global, avisos y desglose de exploración. Resumen por rubro con los 10 rubros CRI y bloque de no presupuestarios (§13.5). Nombres largos de fila con salto de línea. Montos negativos en millones como "-$171.9 M". |
 | 2026-10-19 | v1.4 · **I-14 Fase 5** — Patrones §13.7 (actualización simulada): `ProcessingChecks`, estados con Tag, historial con `Timeline`, restablecer con `Dialog`. Sin componentes nuevos de DS. Verificado con axe en claro/oscuro y 360px. |
 | 2026-10-19 | v1.3 · **I-14 Fase 4** — Patrones §13.6 (exploración y trazabilidad): `ExploreTable`, `ExploreDetailPanel`, `MovementsTable`, regreso al comparativo con la cifra resaltada y enfocada. Sin componentes nuevos de DS. Verificado con axe en claro/oscuro y 360px. |
 | 2026-10-19 | v1.2 · **I-14 Fase 3** — `KpiTile.secondary` (segunda base de la misma métrica) y `emptyText` para N/D. Patrones §13.5 (resumen ejecutivo) y `ConsultaNotices` compartido. Verificado con axe en claro/oscuro y 360px. |

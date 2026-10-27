@@ -46,6 +46,8 @@ export { KpiTile, type KpiTileProps } from './components/KpiTile/KpiTile';
 export { SidePanel, type SidePanelProps } from './components/SidePanel/SidePanel';
 export { FilterBar, type FilterBarProps } from './components/FilterBar/FilterBar';
 export { SegmentedButton, type SegmentedButtonProps, type SegmentedOption } from './components/SegmentedButton/SegmentedButton';
+export { MultiSelect, type MultiSelectProps, type MultiSelectOption } from './components/MultiSelect/MultiSelect';
+export { FilterChipGroup, type FilterChipGroupProps, type FilterChipOption } from './components/FilterChipGroup/FilterChipGroup';
 
 // Utils
 export { cx } from './utils/cx';

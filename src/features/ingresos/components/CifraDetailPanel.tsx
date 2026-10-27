@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { Button, DataTable, Divider, SidePanel, Tag, Text, type DataTableColumn } from '@ds/index';
 import { useDataset } from '../DatasetProvider';
 import { geographies } from '../data/structure';
-import { findLine } from '../model/comparativo';
+import { findLine, reportTree } from '../model/comparativo';
 import { cellDetail, type ColumnId, type CompositionItem } from '../model/detail';
 import { columnLabels, describeScope, FORMULAS, formatCalc, NA_EXPLANATION } from '../model/format';
 import { sumCalcs } from '../model/calc';
 import type { ComparativoQuery } from '../model/types';
-import { monthName } from '../../filters/model/filters';
+import { describeGeographies, monthName } from '../../filters/model/filters';
 import styles from './ingresos.module.css';
 
 const MEASURE_SOURCE: Record<'priorYear' | 'estimated' | 'actual', string> = {
@@ -36,8 +36,8 @@ export function CifraDetailPanel({ query, cell, rubroLabel, exploreHref, onClose
   const labels = columnLabels(query.fiscalYear);
   const colLabel = labels[cell.column];
   const kind = kindOf(cell.column);
-  const geo = geographies.find((g) => g.id === query.geographyId)?.label;
-  const line = findLine(dataset.structure, cell.lineId)!;
+  const geo = describeGeographies(query.geographyIds, geographies.map((g) => ({ value: g.id, label: g.label })));
+  const line = findLine(reportTree(dataset), cell.lineId)!;
   const isBase = cell.column === 'priorYear' || cell.column === 'estimated' || cell.column === 'actual';
   const scopeYear = cell.column === 'priorYear' ? query.fiscalYear - 1 : query.fiscalYear;
 
@@ -77,7 +77,7 @@ export function CifraDetailPanel({ query, cell, rubroLabel, exploreHref, onClose
         {detail.row.calculationStatus === 'parcial' && cell.column !== 'priorYear' && cell.column !== 'estimated' && (
           <><dt>Cobertura</dt><dd>Recaudación registrada hasta {monthName(Math.max(...dataset.coverage.find((c) => c.fiscalYear === query.fiscalYear)!.revenueMonths)).toLowerCase()}</dd></>
         )}
-        <dt>Filtros</dt><dd>{rubroLabel ? `Rubro: ${rubroLabel}` : 'Todos los rubros'} · {geo ?? 'Todas las delegaciones'}</dd>
+        <dt>Filtros</dt><dd>{rubroLabel ? `Rubro: ${rubroLabel}` : 'Todos los rubros'} · {geo ?? 'Todos los municipios'}</dd>
         <dt>Cálculo</dt>
         <dd>{isBase ? (line.children?.length ? 'Suma de las líneas que la componen.' : MEASURE_SOURCE[cell.column as 'actual']) : FORMULAS[cell.column as keyof typeof FORMULAS]}</dd>
       </dl>

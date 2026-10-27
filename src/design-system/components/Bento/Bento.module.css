@@ -38,6 +38,9 @@
   .tile { grid-column: 1 / -1; grid-row: auto; }
 }
 
+/* Un Popover abierto dentro del tile (p. ej. MultiSelect) no se recorta. */
+.tile:has([data-ds-popover]) { overflow: visible; }
+
 .pad-default { padding: var(--ds-container-padding); }
 .pad-dense { padding: var(--ds-container-padding-dense); }
 .pad-none { padding: 0; gap: 0; }

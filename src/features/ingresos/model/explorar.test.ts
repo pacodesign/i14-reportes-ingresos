@@ -42,28 +42,35 @@ describe('reconciliación por nivel (Σ hijas = padre, sin doble conteo)', () =>
   });
 });
 
-describe('desglose por delegación', () => {
-  it('Σ delegaciones + "sin delegación" = recaudado total del nodo', () => {
+describe('desglose por municipio', () => {
+  it('Σ municipios + "sin municipio" = recaudado total del nodo', () => {
     for (const nodeId of [null, '1', '8', '1.1.02', '8.2.01']) {
-      const e = buildExploration(ds, q({ nodeId, breakdown: 'delegacion' }));
+      const e = buildExploration(ds, q({ nodeId, breakdown: 'municipio' }));
       expect(sum(e.rows.map((r) => r.actual.value))).toBeCloseTo(e.total.actual.value!, 2);
       expect(sum(e.rows.map((r) => r.priorYear.value))).toBeCloseTo(e.total.priorYear.value!, 2);
     }
   });
 
-  it('el estimado no se reparte por delegación (N/D)', () => {
-    const e = buildExploration(ds, q({ nodeId: '1', breakdown: 'delegacion' }));
-    expect(e.rows.every((r) => r.estimated.value === null && r.estimated.reason === 'no-aplica-delegacion')).toBe(true);
+  it('el estimado no se reparte por municipio (N/D)', () => {
+    const e = buildExploration(ds, q({ nodeId: '1', breakdown: 'municipio' }));
+    expect(e.rows.every((r) => r.estimated.value === null && r.estimated.reason === 'no-aplica-municipio')).toBe(true);
   });
 
-  it('"sin delegación" solo aparece donde hay transferencias federales', () => {
-    expect(buildExploration(ds, q({ nodeId: '1.1.02', breakdown: 'delegacion' })).rows.some((r) => r.kind === 'sin-delegacion')).toBe(false);
-    const fed = buildExploration(ds, q({ nodeId: '8', breakdown: 'delegacion' }));
-    expect(fed.rows.find((r) => r.kind === 'sin-delegacion')!.actual.value).toBeCloseTo(fed.total.actual.value!, 2);
+  it('rubro 8 y financiamientos por municipio: solo la fila "Sin municipio asignado"', () => {
+    for (const nodeId of ['8', '0']) {
+      const e = buildExploration(ds, q({ nodeId, breakdown: 'municipio' }));
+      expect(e.rows.map((r) => r.kind)).toEqual(['sin-municipio']);
+    }
   });
 
-  it('con filtro global de delegación, el desglose muestra solo esa delegación', () => {
-    const e = buildExploration(ds, q({ nodeId: '1', breakdown: 'delegacion', geographyId: geographies[0].id }));
+  it('"sin municipio" solo aparece donde hay ingresos sin municipio', () => {
+    expect(buildExploration(ds, q({ nodeId: '1.1.02', breakdown: 'municipio' })).rows.some((r) => r.kind === 'sin-municipio')).toBe(false);
+    const fed = buildExploration(ds, q({ nodeId: '8', breakdown: 'municipio' }));
+    expect(fed.rows.find((r) => r.kind === 'sin-municipio')!.actual.value).toBeCloseTo(fed.total.actual.value!, 2);
+  });
+
+  it('con filtro global de municipio, el desglose muestra solo ese municipio', () => {
+    const e = buildExploration(ds, q({ nodeId: '1', breakdown: 'municipio', geographyIds: [geographies[0].id] }));
     expect(e.rows.map((r) => r.id)).toEqual([geographies[0].id]);
   });
 });
@@ -97,7 +104,8 @@ describe('navegación y trazabilidad', () => {
     expect(nodeForLine(ds, 'l-1.1.02')).toBe('1.1.02');
     expect(nodeForLine(ds, 'r-8.1')).toBe('8.1');
     expect(nodeForLine(ds, 'g-locales')).toBeNull();
-    expect(comparativoLineFor(ds, ds.classification.find((n) => n.id === '1.1.02.01')!)).toBe('l-1.1.02');
+    expect(comparativoLineFor(ds, ds.classification.find((n) => n.id === '1.1.02.01')!)).toBe('c-1.1.02.01');
+    expect(nodeForLine(ds, 's-1.1.02.01.00')).toBe('1.1.02.01.00');
     expect(comparativoLineFor(ds, ds.classification.find((n) => n.id === '1')!)).toBe('r-1');
     expect(comparativoLineFor(ds, null)).toBe('total');
   });

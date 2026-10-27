@@ -23,6 +23,9 @@ export interface PopoverProps {
  */
 export function Popover({ open, onClose, anchorRef, id, children, align = 'end', width = 320, className, ...aria }: PopoverProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // Un clic dentro sobre algo no enfocable (p. ej. la etiqueta de una casilla) manda el foco al ancestro
+  // enfocable (<main>): ese "blur" no debe cerrar el popover antes de que el clic llegue a su destino.
+  const pointerInside = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +61,12 @@ export function Popover({ open, onClose, anchorRef, id, children, align = 'end',
       aria-label={aria['aria-label']}
       className={cx(styles.popover, styles[align], className)}
       style={{ width }}
+      onPointerDown={() => {
+        pointerInside.current = true;
+        window.setTimeout(() => { pointerInside.current = false; }, 0);
+      }}
       onBlur={(e) => {
+        if (pointerInside.current) return;
         const next = e.relatedTarget as Node | null;
         if (next && !ref.current?.contains(next) && !anchorRef.current?.contains(next)) onClose('blur');
       }}

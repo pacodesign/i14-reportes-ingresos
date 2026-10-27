@@ -4,3 +4,4 @@ dist
 *.local
 e2e/shots/
 e2e/results/
+.netlify/

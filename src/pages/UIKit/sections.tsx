@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Contrast, hexFromArgb } from '@material/material-color-utilities';
 import {
   Alert, Badge, BentoGrid, Button, Card, Carousel, Checkbox, Chip, CircularProgress, DataTable, Dialog, Divider, FilterBar, Icon, IconButton,
-  DataTableCellButton, KpiTile, LinearProgress, Radio, SegmentedButton, Select, SidePanel, Switch, Tabs, Tag, Text, TextField, Tile, Timeline, useTheme,
+  DataTableCellButton, FilterChipGroup, KpiTile, LinearProgress, MultiSelect, Radio, SegmentedButton, Select, SidePanel, Switch, Tabs, Tag, Text, TextField, Tile, Timeline, useTheme,
   type DataTableColumn, type TileSpan, type TypeScale,
 } from '@ds/index';
 import styles from './UIKitPage.module.css';
@@ -178,6 +178,8 @@ export function ComponentsSection() {
   const [view, setView] = useState('cumulative');
   const [panelOpen, setPanelOpen] = useState(false);
   const [cellSel, setCellSel] = useState<string | null>(null);
+  const [mun, setMun] = useState<string[]>(['campeche', 'carmen']);
+  const [niveles, setNiveles] = useState<string[]>(['rubro', 'tipo', 'clase']);
   const [fav, setFav] = useState(false);
   const toggleFilter = (id: string) => setFilters((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
 
@@ -223,7 +225,7 @@ export function ComponentsSection() {
           <TextField label="Clave" leadingIcon="tag" defaultValue="1.1.01" />
           <TextField label="Importe" prefixText="$" type="number" inputMode="decimal" />
           <TextField label="Correo" type="email" errorText="Introduce un correo válido" defaultValue="contacto@" trailing="error" />
-          <TextField variant="filled" label="Delegación o municipio" supportingText="Variante filled" />
+          <TextField variant="filled" label="Municipio" supportingText="Variante filled" />
           <TextField variant="filled" label="Buscar" leadingIcon="search" placeholder="Ej. Impuesto predial" />
           <TextField label="Observaciones" multiline rows={3} maxLength={200} showCount defaultValue="" />
           <TextField label="Deshabilitado" disabled defaultValue="No editable" />
@@ -399,6 +401,25 @@ export function ComponentsSection() {
         >
           <Select label="Ejercicio fiscal" defaultValue="2026" options={[{ value: '2026', label: '2026' }, { value: '2025', label: '2025' }]} />
           <SegmentedButton label="Vista" value={view} onChange={setView} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'cumulative', label: 'Acumulado' }]} />
+        </FilterBar>
+      </Section>
+
+      <Section title="MultiSelect · FilterChipGroup" description="MultiSelect = lista desplegable de selección múltiple con la anatomía de Select: resumen visible (ninguno → texto vacío, 1–2 → nombres, 3+ → conteo), casillas en un Popover, «Elegir todos» y «Limpiar». FilterChipGroup = selección múltiple con chips de filtro (aria-pressed) dentro de un fieldset.">
+        <FilterBar aria-label="Ejemplo de selección múltiple">
+          <MultiSelect
+            label="Municipio"
+            value={mun}
+            onChange={setMun}
+            emptyText="Todos los municipios"
+            countText={(n) => `${n} municipios`}
+            options={[{ value: 'campeche', label: 'Campeche' }, { value: 'carmen', label: 'Carmen' }, { value: 'champoton', label: 'Champotón' }, { value: 'escarcega', label: 'Escárcega' }]}
+          />
+          <FilterChipGroup
+            label="Nivel de detalle"
+            value={niveles}
+            onChange={setNiveles}
+            options={[{ value: 'rubro', label: 'Rubro' }, { value: 'tipo', label: 'Tipo' }, { value: 'clase', label: 'Clase' }, { value: 'concepto', label: 'Concepto' }, { value: 'subconcepto', label: 'Subconcepto' }]}
+          />
         </FilterBar>
       </Section>
 

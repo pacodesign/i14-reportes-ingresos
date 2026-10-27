@@ -22,6 +22,10 @@ interface FiltersContextValue {
 
 const FiltersContext = createContext<FiltersContextValue | null>(null);
 
+function store(f: GlobalFilters) {
+  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(f)); } catch { /* sin almacenamiento: solo URL */ }
+}
+
 function readStored(): Partial<GlobalFilters> | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -49,7 +53,7 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     lastRef.current = filters;
-    try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(filters)); } catch { /* sin almacenamiento: solo URL */ }
+    store(filters);
     // URL sin filtros o con valores no disponibles → se reescribe con la selección efectiva.
     const canonical = writeFilters(params, filters);
     if (canonical.toString() !== params.toString()) setParams(canonical, { replace: true });
@@ -58,6 +62,9 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
   const setFilters = useCallback(
     (patch: Partial<GlobalFilters>) => {
       const next = normalizeFilters({ ...lastRef.current, ...patch }, periods, lastRef.current, domains);
+      // Se guarda de inmediato (no solo en el efecto): si la página se deja antes del siguiente render, no se pierde.
+      lastRef.current = next;
+      store(next);
       setParams((p) => writeFilters(p, next));
     },
     [setParams, periods],

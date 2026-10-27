@@ -1,6 +1,6 @@
-import { factsFor, findLine, resolveScope, buildComparativo, type Measure } from './comparativo';
+import { factsFor, findLine, reportTree, resolveScope, buildComparativo, type Measure } from './comparativo';
 import { sumCalcs, ok, toCents } from './calc';
-import type { Calc, ComparativoQuery, ComparisonRow, Dataset } from './types';
+import type { Calc, ComparativoQuery, ComparisonRow, Dataset, RevenueFact } from './types';
 
 export type ColumnId = Measure | 'diffPrior' | 'pctPrior' | 'diffEstimate' | 'pctEstimate';
 
@@ -31,7 +31,7 @@ const isMeasure = (c: ColumnId): c is Measure => c === 'priorYear' || c === 'est
 export function cellDetail(ds: Dataset, q: ComparativoQuery, lineId: string, column: ColumnId): CellDetail {
   const comp = buildComparativo(ds, q);
   const row = comp.rows.find((r) => r.lineId === lineId)!;
-  const line = findLine(ds.structure, lineId)!;
+  const line = findLine(reportTree(ds), lineId)!;
   const value = row[column];
 
   if (!isMeasure(column)) {
@@ -39,11 +39,19 @@ export function cellDetail(ds: Dataset, q: ComparativoQuery, lineId: string, col
     return { row, column, value, composition: [], compositionLevel: null, operands: { actual: row.actual, base: row[baseLabel], baseLabel } };
   }
 
+  // Procedencia sintética: movimientos bajo el prefijo de clasificación (clases, conceptos y subconceptos).
+  const recordsOf = () => {
+    if (column === 'estimated' || !line.classificationPrefix || value.value === null) return undefined;
+    const facts = factsFor(ds, line, column, q, resolveScope(ds, q)) as RevenueFact[];
+    return { count: facts.length, sample: facts.map((f) => f.sourceRecordId).slice(0, 3) };
+  };
+
   if (line.children?.length) {
     const byId = new Map(comp.rows.map((r) => [r.lineId, r]));
     return {
-      row, column, value, compositionLevel: 'linea',
+      row, column, value, compositionLevel: line.children[0].kind === 'concepto' || line.children[0].kind === 'subconcepto' ? 'concepto' : 'linea',
       composition: line.children.map((c) => ({ id: c.id, label: c.label, value: byId.get(c.id)![column] })),
+      records: recordsOf(),
     };
   }
 

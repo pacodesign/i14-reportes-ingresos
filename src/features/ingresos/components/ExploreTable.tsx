@@ -16,11 +16,11 @@ export interface ExploreTableProps {
   onSelect: (cell: ExploreCell) => void;
 }
 
-/** Tabla de un nivel: hijas del nodo (o delegaciones) + fila final del propio nodo (Σ = total). Mismas columnas que el comparativo. */
+/** Tabla de un nivel: hijas del nodo (o municipios) + fila final del propio nodo (Σ = total). Mismas columnas que el comparativo. */
 export function ExploreTable({ exploration, caption, drillHref, selected, onSelect }: ExploreTableProps) {
   const y = exploration.query.fiscalYear;
   const { total } = exploration;
-  const firstHeader = exploration.query.breakdown === 'delegacion' ? 'Delegación' : 'Concepto';
+  const firstHeader = exploration.query.breakdown === 'municipio' ? 'Municipio' : 'Concepto';
 
   const columns: DataTableColumn<ExploreRow>[] = [
     {

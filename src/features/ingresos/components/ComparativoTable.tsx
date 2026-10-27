@@ -6,7 +6,7 @@ import type { Comparativo, ComparisonRow, ReportLineKind } from '../model/types'
 export interface CellRef { lineId: string; column: ColumnId }
 
 const rowKind: Record<ReportLineKind, DataTableRowKind> = {
-  total: 'total', grupo: 'subtotal', rubro: 'subtotal', tipo: 'emphasis', clase: 'data',
+  total: 'total', grupo: 'subtotal', rubro: 'subtotal', tipo: 'emphasis', clase: 'data', concepto: 'data', subconcepto: 'data',
 };
 
 /** Columnas en el orden y con los nombres del comparativo de referencia (años dinámicos). */
@@ -66,7 +66,7 @@ export function ComparativoTable({ comparativo, rows, caption, selected, onSelec
       selectedRowKey={selected?.lineId}
       maxHeight="70vh"
       dense
-      empty={<EmptyState headingLevel={3} icon="table_chart" title="Sin información" description="No hay conceptos para los filtros elegidos. Prueba con otro rubro o delegación." />}
+      empty={<EmptyState headingLevel={3} icon="table_chart" title="Sin información" description="No hay conceptos para los filtros elegidos. Prueba con otro rubro o municipio." />}
     />
   );
 }

@@ -1,13 +1,20 @@
-import { na, progressPct } from './calc';
-import { buildComparativo, findLine } from './comparativo';
+import { CRI_RUBROS, CRI_TO_LINE } from '../data/structure';
+import { na, ok, progressPct, sumCalcs, toCents } from './calc';
+import { buildComparativo, compareMeasures, findLine, hasGeographyFilter, resolveScope, type Measures } from './comparativo';
 import type { Calc, Comparativo, ComparativoQuery, ComparisonRow, Dataset, ReportLine } from './types';
 
 /**
- * Resumen ejecutivo DERIVADO del comparativo: no recalcula importes, toma las filas de
- * `buildComparativo` (mismo dataset, mismas funciones) y solo agrega el avance (S-16).
+ * Resumen ejecutivo DERIVADO del comparativo: no recalcula importes presupuestarios, toma las filas de
+ * `buildComparativo` (mismo dataset, mismas funciones) y solo agrega el avance (S-16). Sin filtro de
+ * rubro, el desglose sigue los 10 rubros presupuestarios del CRI (S-27) y suma un bloque aparte de
+ * rubros NO presupuestarios que no entra al total (S-28).
  */
 export interface ResumenLine {
   row: ComparisonRow;
+  /** Clave CRI del rubro (desglose sin filtro). */
+  code?: string;
+  /** La fila tiene línea en el comparativo: sus cifras abren el panel de detalle. */
+  hasDetail: boolean;
   /** Recaudado ÷ estimado del MISMO periodo × 100 (= "% vs. LI" + 100). Parcial → N/D (S-11). */
   progressPeriod: Calc;
   /** Ley estimada del ejercicio completo (enero–diciembre). */
@@ -21,11 +28,18 @@ export interface ResumenLine {
 export interface Resumen {
   comparativo: Comparativo;
   total: ResumenLine;
-  /** Desglose: hijas de la raíz consultada (rubros, o el nivel siguiente si hay filtro de rubro). */
+  /** Desglose: los 10 rubros presupuestarios del CRI, o el nivel siguiente si hay filtro de rubro. */
   breakdown: ResumenLine[];
+  /** Rubros no presupuestarios A–D y su total, FUERA del total presupuestario (solo sin filtro de rubro). */
+  nonBudget: { lines: ResumenLine[]; total: ResumenLine } | null;
   /** Último mes con recaudación incluido en el acumulado anual (null si no hay). */
   yearToDateThroughMonth: number | null;
 }
+
+const emptyRow = (lineId: string, label: string, reason: Calc & { value: null }): ComparisonRow => ({
+  lineId, label, kind: 'rubro', depth: 0,
+  ...compareMeasures({ priorYear: reason, estimated: reason, actual: reason }, false),
+});
 
 export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
   const comparativo = buildComparativo(ds, q);
@@ -34,12 +48,14 @@ export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
   const rowOf = (c: Comparativo) => new Map(c.rows.map((r) => [r.lineId, r]));
   const [period, cum, year] = [rowOf(comparativo), rowOf(cumulative), rowOf(annual)];
 
-  const lineOf = (line: ReportLine): ResumenLine => {
-    const row = period.get(line.id)!;
+  const lineOf = (line: ReportLine, label = line.label, code?: string): ResumenLine => {
+    const row = { ...period.get(line.id)!, label };
     const yearToDateActual = cum.get(line.id)!.actual;
     const annualEstimate = year.get(line.id)!.estimated;
     return {
       row,
+      code,
+      hasDetail: true,
       progressPeriod: comparativo.isPartial && row.actual.value !== null ? na('periodo-parcial') : progressPct(row.actual, row.estimated),
       annualEstimate,
       yearToDateActual,
@@ -47,18 +63,67 @@ export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
     };
   };
 
-  const root = (q.rubroId && findLine(ds.structure, q.rubroId)) || ds.structure;
-  // Sin filtro, el desglose ejecutivo es por rubro (se omite el nivel "grupo").
-  const children = root === ds.structure ? rubrosUnder(root) : root.children ?? [];
+  const filtered = q.rubroId ? findLine(ds.structure, q.rubroId) : undefined;
+  if (filtered) {
+    return {
+      comparativo,
+      total: lineOf(filtered),
+      breakdown: (filtered.children ?? []).map((c) => lineOf(c)),
+      nonBudget: null,
+      yearToDateThroughMonth: cumulative.revenueThroughMonth,
+    };
+  }
+
+  // Sin filtro: rubros presupuestarios del CRI en orden; los que no tienen línea en el comparativo → sin información.
+  const breakdown = CRI_RUBROS.filter((r) => r.presupuestario).map((r): ResumenLine => {
+    const label = `${r.code} · ${r.label}`;
+    const line = CRI_TO_LINE[r.code] ? findLine(ds.structure, CRI_TO_LINE[r.code]) : undefined;
+    if (line) return lineOf(line, label, r.code);
+    const none = na('sin-informacion') as Calc & { value: null };
+    return { row: emptyRow(`cri-${r.code}`, label, none), code: r.code, hasDetail: false, progressPeriod: none, annualEstimate: none, yearToDateActual: none, progressAnnual: none };
+  });
+
   return {
     comparativo,
-    total: lineOf(root),
-    breakdown: children.map(lineOf),
+    total: lineOf(ds.structure),
+    breakdown,
+    nonBudget: buildNonBudget(ds, q),
     yearToDateThroughMonth: cumulative.revenueThroughMonth,
   };
 }
 
-function rubrosUnder(line: ReportLine): ReportLine[] {
-  if (line.kind === 'rubro') return [line];
-  return (line.children ?? []).flatMap(rubrosUnder);
+/** Cobros no presupuestarios por rubro A–D, con las mismas reglas de periodo y ausencias. Sin Ley estimada. */
+function buildNonBudget(ds: Dataset, q: ComparativoQuery): Resumen['nonBudget'] {
+  const scope = resolveScope(ds, q);
+  const cumScope = resolveScope(ds, { ...q, viewMode: 'cumulative' });
+  const noLi = na('sin-ley-estimada') as Calc & { value: null };
+  const sum = (code: string, year: number, months: number[]): Calc => {
+    if (hasGeographyFilter(q)) return na('no-aplica-municipio');
+    if (months.length === 0) return na('sin-informacion');
+    const facts = ds.nonBudgetRevenue.filter((f) => f.classificationId === code && f.fiscalYear === year && months.includes(f.month));
+    return facts.length ? ok(toCents(facts.reduce((a, f) => a + f.amount, 0))) : na('sin-informacion');
+  };
+  const lineFrom = (id: string, label: string, m: Measures, ytd: Calc, code?: string): ResumenLine => ({
+    row: { lineId: id, label, kind: 'rubro', depth: 0, ...compareMeasures(m, scope.isPartial) },
+    code,
+    hasDetail: false,
+    progressPeriod: noLi,
+    annualEstimate: noLi,
+    yearToDateActual: ytd,
+    progressAnnual: noLi,
+  });
+
+  const lines = CRI_RUBROS.filter((r) => !r.presupuestario).map((r) =>
+    lineFrom(`nb-${r.code}`, `${r.code} · ${r.label}`, {
+      priorYear: sum(r.code, scope.priorYear, scope.priorRevenueMonths),
+      estimated: noLi,
+      actual: sum(r.code, q.fiscalYear, scope.revenueMonths),
+    }, sum(r.code, q.fiscalYear, cumScope.revenueMonths), r.code));
+
+  const total = lineFrom('nb-total', 'Total de ingresos no presupuestarios', {
+    priorYear: sumCalcs(lines.map((l) => l.row.priorYear)),
+    estimated: noLi,
+    actual: sumCalcs(lines.map((l) => l.row.actual)),
+  }, sumCalcs(lines.map((l) => l.yearToDateActual)));
+  return { lines, total };
 }

@@ -8,7 +8,7 @@ const pctFmt = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximu
 export const formatAmount = (n: number) => amountFmt.format(n);
 const millionsFmt = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 /** Importe en millones de pesos para indicadores ("$16,542.6 M"). La cifra exacta está en el detalle y en el comparativo. */
-export const formatMillions = (n: number) => `$${millionsFmt.format(n / 1_000_000)} M`;
+export const formatMillions = (n: number) => `${n < 0 ? '-' : ''}$${millionsFmt.format(Math.abs(n) / 1_000_000)} M`;
 
 /** Variación en puntos porcentuales ya multiplicada por 100 (como las columnas "%"). */
 export const formatPct = (n: number) => pctFmt.format(n);
@@ -17,14 +17,16 @@ export const NA_SHORT: Record<NaReason, string> = {
   'sin-informacion': 'Sin información',
   'division-entre-cero': 'N/D',
   'periodo-parcial': 'N/D',
-  'no-aplica-delegacion': 'N/D',
+  'no-aplica-municipio': 'N/D',
+  'sin-ley-estimada': 'N/D',
 };
 
 export const NA_EXPLANATION: Record<NaReason, string> = {
   'sin-informacion': 'No hay registros para este concepto en el periodo consultado.',
   'division-entre-cero': 'No determinable: la base de comparación es cero.',
   'periodo-parcial': 'No determinable: la recaudación del periodo está incompleta y no es comparable con bases completas.',
-  'no-aplica-delegacion': 'No determinable por delegación: este dato no se registra por delegación en el dataset de ejemplo.',
+  'no-aplica-municipio': 'No determinable por municipio: este dato no se registra por municipio en el dataset de ejemplo.',
+  'sin-ley-estimada': 'No aplica: los ingresos no presupuestarios no tienen Ley de Ingresos estimada.',
 };
 
 export function formatCalc(c: Calc, kind: 'amount' | 'pct'): string {

@@ -4,7 +4,7 @@ import { describeScope } from '../model/format';
 import type { Comparativo } from '../model/types';
 
 /**
- * Avisos de la consulta (periodo parcial, sin recaudación, delegación, sin año anterior).
+ * Avisos de la consulta (periodo parcial, sin recaudación, municipio, sin año anterior).
  * Mismos textos en comparativo y resumen; solo se pinta lo que aplica.
  */
 export function ConsultaNotices({ comparativo }: { comparativo: Comparativo }) {
@@ -12,7 +12,7 @@ export function ConsultaNotices({ comparativo }: { comparativo: Comparativo }) {
   const through = comparativo.revenueThroughMonth;
   const head = comparativo.rows[0];
   const noRevenue = head?.actual.value === null && head.actual.reason === 'sin-informacion';
-  if (!comparativo.isPartial && !noRevenue && !q.geographyId && comparativo.priorYearAvailable) return null;
+  if (!comparativo.isPartial && !noRevenue && !q.geographyIds?.length && comparativo.priorYearAvailable) return null;
 
   return (
     <Tile span={12} padding="dense">
@@ -26,9 +26,9 @@ export function ConsultaNotices({ comparativo }: { comparativo: Comparativo }) {
           No hay recaudación capturada para {describeScope(q)}. El estimado sí está calendarizado; elige un mes anterior para comparar.
         </MessageBanner>
       )}
-      {q.geographyId && (
-        <MessageBanner level="informacion" title="Consulta por delegación">
-          La Ley estimada y las transferencias federales no se registran por delegación en los datos de ejemplo, por eso aparecen como N/D.
+      {Boolean(q.geographyIds?.length) && (
+        <MessageBanner level="informacion" title="Consulta por municipio">
+          La Ley estimada, las transferencias federales y los financiamientos no se registran por municipio en los datos de ejemplo, por eso aparecen como N/D.
         </MessageBanner>
       )}
       {!comparativo.priorYearAvailable && (

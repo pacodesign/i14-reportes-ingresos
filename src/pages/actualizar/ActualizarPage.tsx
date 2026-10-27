@@ -71,7 +71,7 @@ export function ActualizarPage() {
     return AVAILABILITY[status as PeriodAvailability];
   }, [status]);
 
-  const consultHref = (path: string, r: ProcessingRun) => `${path}?${writeFilters(params, { ...filters, fiscalYear: r.fiscalYear, month: r.month, rubroId: undefined, geographyId: undefined })}`;
+  const consultHref = (path: string, r: ProcessingRun) => `${path}?${writeFilters(params, { ...filters, fiscalYear: r.fiscalYear, month: r.month, rubroId: undefined, geographyIds: undefined })}`;
 
   const start = () => {
     if (!allowed.ok || busy) return;
