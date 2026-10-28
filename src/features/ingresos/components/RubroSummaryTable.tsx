@@ -2,12 +2,17 @@ import { Button, DataTable, DataTableCellButton, LinearProgress, type DataTableC
 import { columnLabels, formatCalc } from '../model/format';
 import type { ResumenLine } from '../model/resumen';
 import type { CellRef } from './ComparativoTable';
+import { momentOf, type MomentId } from '../model/momentos';
+import { amountColumns, isWithoutMovement } from '../model/visibility';
+import { NoMovementMark } from './WithoutMovement';
 import styles from './ingresos.module.css';
 
 export interface RubroSummaryTableProps {
   lines: ResumenLine[];
   total: ResumenLine;
   fiscalYear: number;
+  /** Momento del ingreso: rotula las columnas y oculta la Ley si el momento es el Estimado. */
+  moment?: MomentId;
   caption: string;
   /** Enlace del nombre de la fila (comparativo filtrado o exploración); null = sin enlace. */
   linkFor: (line: ResumenLine) => { href: string; hint: string } | null;
@@ -18,8 +23,8 @@ export interface RubroSummaryTableProps {
 }
 
 /** Resumen por rubro: cifras del comparativo + avance del periodo y anual. La fila final es el total (Σ = total). */
-export function RubroSummaryTable({ lines, total, fiscalYear, caption, linkFor, firstHeader = 'Rubro', selected, onSelect }: RubroSummaryTableProps) {
-  const labels = columnLabels(fiscalYear);
+export function RubroSummaryTable({ lines, total, fiscalYear, moment, caption, linkFor, firstHeader = 'Rubro', selected, onSelect }: RubroSummaryTableProps) {
+  const labels = columnLabels(fiscalYear, moment);
   const cellBtn = (l: ResumenLine, column: 'actual' | 'estimated' | 'pctPrior', header: string) => !l.hasDetail ? (
     // Sin línea en el comparativo (rubros sin datos, no presupuestarios): cifra sin panel de detalle.
     <span className={l.row[column].value === null ? styles.mutedCell : undefined}>{formatCalc(l.row[column], column === 'pctPrior' ? 'pct' : 'amount')}</span>
@@ -40,11 +45,15 @@ export function RubroSummaryTable({ lines, total, fiscalYear, caption, linkFor, 
       id: 'label', header: firstHeader, rowHeader: true, minWidth: '260px',
       cell: (l) => {
         const link = l === total ? null : linkFor(l);
+        const mark = l !== total && isWithoutMovement(l.row, amountColumns(moment)) && <NoMovementMark />;
         return link ? (
-          <Button variant="text" size="small" trailingIcon="arrow_forward" href={link.href} className={styles.rowLink}>
-            {l.row.label}<span className="ds-visually-hidden">: {link.hint}</span>
-          </Button>
-        ) : l.row.label;
+          <>
+            <Button variant="text" size="small" trailingIcon="arrow_forward" href={link.href} className={styles.rowLink}>
+              {l.row.label}<span className="ds-visually-hidden">: {link.hint}</span>
+            </Button>
+            {mark}
+          </>
+        ) : <>{l.row.label}{mark}</>;
       },
     },
     { id: 'actual', header: labels.actual, numeric: true, minWidth: '10rem', cell: (l) => cellBtn(l, 'actual', labels.actual) },
@@ -68,7 +77,7 @@ export function RubroSummaryTable({ lines, total, fiscalYear, caption, linkFor, 
     <DataTable
       caption={caption}
       captionHidden
-      columns={columns}
+      columns={momentOf(moment).compare.estimate === 'no-aplica' ? columns.filter((c) => c.id !== 'estimated') : columns}
       rows={[...lines, total]}
       rowKey={(l) => `${l === total ? 'total:' : ''}${l.row.lineId}`}
       rowKind={(l) => (l === total ? 'total' : 'data')}

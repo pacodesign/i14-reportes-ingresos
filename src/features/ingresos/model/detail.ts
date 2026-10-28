@@ -1,5 +1,6 @@
 import { factsFor, findLine, reportTree, resolveScope, buildComparativo, type Measure } from './comparativo';
 import { sumCalcs, ok, toCents } from './calc';
+import { momentOf } from './momentos';
 import type { Calc, ComparativoQuery, ComparisonRow, Dataset, RevenueFact } from './types';
 
 export type ColumnId = Measure | 'diffPrior' | 'pctPrior' | 'diffEstimate' | 'pctEstimate';
@@ -41,7 +42,8 @@ export function cellDetail(ds: Dataset, q: ComparativoQuery, lineId: string, col
 
   // Procedencia sintética: movimientos bajo el prefijo de clasificación (clases, conceptos y subconceptos).
   const recordsOf = () => {
-    if (column === 'estimated' || !line.classificationPrefix || value.value === null) return undefined;
+    // Solo los momentos con movimientos de ejemplo (Recaudado, Devengado) tienen procedencia por movimiento.
+    if (column === 'estimated' || !line.classificationPrefix || value.value === null || momentOf(q.moment).coverage !== 'recaudacion') return undefined;
     const facts = factsFor(ds, line, column, q, resolveScope(ds, q)) as RevenueFact[];
     return { count: facts.length, sample: facts.map((f) => f.sourceRecordId).slice(0, 3) };
   };
@@ -64,7 +66,7 @@ export function cellDetail(ds: Dataset, q: ComparativoQuery, lineId: string, col
     const own = facts.filter((f) => f.classificationId.startsWith(`${c.id}.`));
     return { id: c.id, label: c.label, key: c.fullKey, value: own.length ? ok(toCents(own.reduce((a, f) => a + f.amount, 0))) : sumCalcs([]) };
   });
-  const records = column === 'estimated' ? undefined : {
+  const records = column === 'estimated' || momentOf(q.moment).coverage !== 'recaudacion' ? undefined : {
     count: facts.length,
     sample: (facts as Array<{ sourceRecordId?: string }>).map((f) => f.sourceRecordId!).slice(0, 3),
   };

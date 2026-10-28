@@ -2,7 +2,9 @@ import { Button, DataTable, DataTableCellButton, type DataTableColumn } from '@d
 import type { ColumnId } from '../model/detail';
 import type { ExploreRow, Exploration } from '../model/explorar';
 import { formatCalc } from '../model/format';
-import { COMPARISON_COLUMNS } from './ComparativoTable';
+import { columnsForMoment } from './ComparativoTable';
+import { amountColumns, isWithoutMovement } from '../model/visibility';
+import { NoMovementMark } from './WithoutMovement';
 import styles from './ingresos.module.css';
 
 export interface ExploreCell { rowId: string; column: ColumnId }
@@ -14,10 +16,12 @@ export interface ExploreTableProps {
   drillHref: (nodeId: string) => string;
   selected?: ExploreCell | null;
   onSelect: (cell: ExploreCell) => void;
+  /** Filas a pintar (p. ej. sin las que no tienen movimiento); por defecto, todas. El total se agrega siempre. */
+  rows?: ExploreRow[];
 }
 
 /** Tabla de un nivel: hijas del nodo (o municipios) + fila final del propio nodo (Σ = total). Mismas columnas que el comparativo. */
-export function ExploreTable({ exploration, caption, drillHref, selected, onSelect }: ExploreTableProps) {
+export function ExploreTable({ exploration, caption, drillHref, selected, onSelect, rows = exploration.rows }: ExploreTableProps) {
   const y = exploration.query.fiscalYear;
   const { total } = exploration;
   const firstHeader = exploration.query.breakdown === 'municipio' ? 'Municipio' : 'Concepto';
@@ -35,19 +39,20 @@ export function ExploreTable({ exploration, caption, drillHref, selected, onSele
             r === total ? `Total · ${r.label}` : r.label
           )}
           {r.key && <span className={styles.key}>{r.key}</span>}
+          {r !== total && isWithoutMovement(r, amountColumns(exploration.query.moment)) && <NoMovementMark />}
         </>
       ),
     },
-    ...COMPARISON_COLUMNS.map((c) => ({
+    ...columnsForMoment(exploration.query.moment).map((c) => ({
       id: c.id,
-      header: c.header(y),
+      header: c.header(y, exploration.query.moment),
       numeric: true,
       minWidth: c.kind === 'pct' ? '6.5rem' : '10rem',
       cell: (r: ExploreRow) => (
         <DataTableCellButton
           muted={r[c.id].value === null}
           selected={selected?.rowId === rowKey(r, total) && selected.column === c.id}
-          context={`${c.header(y)}, ${r === total ? `total ${r.label}` : r.label}. Ver detalle`}
+          context={`${c.header(y, exploration.query.moment)}, ${r === total ? `total ${r.label}` : r.label}. Ver detalle`}
           onClick={() => onSelect({ rowId: rowKey(r, total), column: c.id })}
         >
           {formatCalc(r[c.id], c.kind)}
@@ -61,7 +66,7 @@ export function ExploreTable({ exploration, caption, drillHref, selected, onSele
       caption={caption}
       captionHidden
       columns={columns}
-      rows={[...exploration.rows, total]}
+      rows={[...rows, total]}
       rowKey={(r) => rowKey(r, total)}
       rowKind={(r) => (r === total ? 'total' : 'data')}
       selectedRowKey={selected?.rowId}

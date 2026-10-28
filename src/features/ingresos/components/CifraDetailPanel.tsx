@@ -4,17 +4,13 @@ import { useDataset } from '../DatasetProvider';
 import { geographies } from '../data/structure';
 import { findLine, reportTree } from '../model/comparativo';
 import { cellDetail, type ColumnId, type CompositionItem } from '../model/detail';
-import { columnLabels, describeScope, FORMULAS, formatCalc, NA_EXPLANATION } from '../model/format';
+import { columnLabels, describeScope, formatCalc, formulas, momentSource, NA_EXPLANATION } from '../model/format';
 import { sumCalcs } from '../model/calc';
+import { momentOf } from '../model/momentos';
 import type { ComparativoQuery } from '../model/types';
-import { describeGeographies, monthName } from '../../filters/model/filters';
+import { geographySum, monthName, viewModeLabel } from '../../filters/model/filters';
 import styles from './ingresos.module.css';
 
-const MEASURE_SOURCE: Record<'priorYear' | 'estimated' | 'actual', string> = {
-  priorYear: 'Suma de movimientos de recaudación del ejercicio anterior (equivale a "5 Ley de Ingresos Recaudada", abonos).',
-  estimated: 'Suma de la Ley de Ingresos estimada calendarizada por mes.',
-  actual: 'Suma de movimientos de recaudación del ejercicio (equivale a "5 Ley de Ingresos Recaudada", abonos).',
-};
 
 const kindOf = (c: ColumnId) => (c === 'pctPrior' || c === 'pctEstimate' ? 'pct' : 'amount');
 
@@ -33,10 +29,12 @@ export function CifraDetailPanel({ query, cell, rubroLabel, exploreHref, onClose
   const detail = useMemo(() => (cell ? cellDetail(dataset, query, cell.lineId, cell.column) : null), [dataset, query, cell]);
   if (!cell || !detail) return <SidePanel open={false} onClose={onClose} title="">{null}</SidePanel>;
 
-  const labels = columnLabels(query.fiscalYear);
+  const labels = columnLabels(query.fiscalYear, query.moment);
+  const FORMULAS = formulas(query.moment);
+  const MEASURE_SOURCE = { priorYear: momentSource(query.moment, 'priorYear'), actual: momentSource(query.moment, 'actual'), estimated: 'Suma de la Ley de Ingresos estimada calendarizada por mes.' };
   const colLabel = labels[cell.column];
   const kind = kindOf(cell.column);
-  const geo = describeGeographies(query.geographyIds, geographies.map((g) => ({ value: g.id, label: g.label })));
+  const geo = geographySum(query.geographyIds, geographies.map((g) => ({ value: g.id, label: g.label })));
   const line = findLine(reportTree(dataset), cell.lineId)!;
   const isBase = cell.column === 'priorYear' || cell.column === 'estimated' || cell.column === 'actual';
   const scopeYear = cell.column === 'priorYear' ? query.fiscalYear - 1 : query.fiscalYear;
@@ -73,9 +71,9 @@ export function CifraDetailPanel({ query, cell, rubroLabel, exploreHref, onClose
 
       <dl className={styles.defs}>
         <dt>Ejercicio</dt><dd>{scopeYear}</dd>
-        <dt>Periodo</dt><dd>{query.viewMode === 'monthly' ? 'Mensual' : 'Acumulado'} · {describeScope({ ...query, fiscalYear: scopeYear })}</dd>
+        <dt>Periodo</dt><dd>{viewModeLabel(query.viewMode)} · {describeScope({ ...query, fiscalYear: scopeYear })}</dd>
         {detail.row.calculationStatus === 'parcial' && cell.column !== 'priorYear' && cell.column !== 'estimated' && (
-          <><dt>Cobertura</dt><dd>Recaudación registrada hasta {monthName(Math.max(...dataset.coverage.find((c) => c.fiscalYear === query.fiscalYear)!.revenueMonths)).toLowerCase()}</dd></>
+          <><dt>Cobertura</dt><dd>{query.moment && query.moment !== 'recaudado' ? `${momentOf(query.moment).label} registrado` : 'Recaudación registrada'} hasta {monthName(Math.max(...dataset.coverage.find((c) => c.fiscalYear === query.fiscalYear)!.revenueMonths)).toLowerCase()}</dd></>
         )}
         <dt>Filtros</dt><dd>{rubroLabel ? `Rubro: ${rubroLabel}` : 'Todos los rubros'} · {geo ?? 'Todos los municipios'}</dd>
         <dt>Cálculo</dt>

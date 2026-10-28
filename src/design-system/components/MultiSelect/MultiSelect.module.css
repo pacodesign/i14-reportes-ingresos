@@ -13,6 +13,18 @@
 .summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list { border: none; margin: 0; padding: var(--ds-space-2) var(--ds-space-2) 0; display: flex; flex-direction: column; }
 .option { padding-inline-end: var(--ds-space-2); }
+.allOption { border-bottom: 1px solid var(--md-sys-color-outline-variant); padding-bottom: var(--ds-space-1); margin-bottom: var(--ds-space-1); }
+.note {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: inherit;
+  font: var(--md-sys-typescale-body-small);
+  letter-spacing: var(--md-sys-typescale-body-small-tracking);
+  color: var(--md-sys-color-on-surface-variant);
+}
 .actions {
   position: sticky;
   bottom: 0;

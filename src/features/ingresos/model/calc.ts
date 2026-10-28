@@ -1,3 +1,4 @@
+import { periodMonths, type ViewMode } from '../../filters/model/filters';
 import type { Calc, NaReason } from './types';
 
 /**
@@ -41,6 +42,9 @@ export function progressPct(a: Calc, b: Calc): Calc {
   return ok((a.value / b.value) * 100);
 }
 
-/** Meses del periodo: mensual = el mes; acumulado = enero a ese mes del mismo ejercicio. */
-export const monthsInPeriod = (month: number, viewMode: 'monthly' | 'cumulative') =>
-  viewMode === 'monthly' ? [month] : Array.from({ length: month }, (_, i) => i + 1);
+/**
+ * Meses del periodo: mensual = el mes; acumulado = enero → mes; rango = mes inicial → mes final, del
+ * mismo ejercicio. Suma simple de meses: supuesto demostrativo, no regla de acumulación de la DGI (S-30).
+ */
+export const monthsInPeriod = (month: number, viewMode: ViewMode, startMonth?: number) =>
+  periodMonths({ month, viewMode, startMonth });

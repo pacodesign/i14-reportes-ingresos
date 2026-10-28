@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { preview } from 'vite';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const SUITES = ['fase1-shell', 'fase2-comparativo', 'fase3-resumen', 'fase4-exploracion', 'fase5-actualizacion'];
+const SUITES = ['fase1-shell', 'fase2-comparativo', 'fase3-resumen', 'fase4-exploracion', 'fase5-actualizacion', 'rango-periodo', 'momentos', 'municipios', 'sin-movimiento'];
 const only = process.argv.slice(2);
 
 mkdirSync(here + 'shots', { recursive: true });

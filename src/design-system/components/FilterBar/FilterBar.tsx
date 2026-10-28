@@ -11,17 +11,20 @@ export interface FilterBarProps {
   actions?: ReactNode;
   /** Resumen legible de lo que se está consultando, anunciado al cambiar. */
   summary?: ReactNode;
+  /** Mensaje bajo los controles (p. ej. `InlineMessage` cuando se corrigió una selección). */
+  message?: ReactNode;
   className?: string;
 }
 
 /** Barra de filtros: controles en línea que se ajustan al ancho, acciones al final y resumen opcional. */
-export function FilterBar({ children, actions, summary, className, ...aria }: FilterBarProps) {
+export function FilterBar({ children, actions, summary, message, className, ...aria }: FilterBarProps) {
   return (
     <div role="group" aria-label={aria['aria-label']} className={cx(styles.bar, className)}>
       <div className={styles.row}>
         <div className={styles.controls}>{children}</div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>
+      {message && <div aria-live="polite">{message}</div>}
       {summary && <p className={styles.summary} aria-live="polite">{summary}</p>}
     </div>
   );

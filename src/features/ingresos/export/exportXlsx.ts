@@ -1,6 +1,7 @@
 import type ExcelJSType from 'exceljs';
-import { monthName } from '../../filters/model/filters';
-import { columnLabels, describeScope, NA_SHORT } from '../model/format';
+import { monthName, periodStart, viewModeLabel } from '../../filters/model/filters';
+import { columnLabels, describeScope, NA_SHORT, reportTitle } from '../model/format';
+import { momentOf } from '../model/momentos';
 import type { Calc, Comparativo, ComparisonRow } from '../model/types';
 
 /** Columnas exportadas: mismo orden y nombres que la tabla en pantalla (y que el comparativo de referencia). */
@@ -14,6 +15,8 @@ export interface ExportContext {
   /** Filtros legibles, p. ej. ["Rubro: Impuestos", "Municipio: Todos"]. */
   filters: string[];
   generatedAt: Date;
+  /** Filas sin movimiento ocultas por la preferencia (S-32): se exporta lo visible y se informa. */
+  hiddenRows?: number;
 }
 
 export interface ExportTable {
@@ -21,6 +24,8 @@ export interface ExportTable {
   notice: string;
   meta: string[];
   header: string[];
+  /** Ids de las columnas numéricas, en orden (para el formato de cada celda). */
+  columns: string[];
   /** Celdas: número o texto ("Sin información" / "N/D"). */
   body: Array<{ depth: number; emphasis: boolean; cells: Array<string | number> }>;
   sheetName: string;
@@ -29,26 +34,31 @@ export interface ExportTable {
 const cell = (c: Calc): string | number => (c.value === null ? NA_SHORT[c.reason] : c.value);
 
 /** Modelo tabular puro de la exportación (probado en tests): mismas cifras que la pantalla. */
-export function toExportTable({ comparativo, rows, filters, generatedAt }: ExportContext): ExportTable {
+export function toExportTable({ comparativo, rows, filters, generatedAt, hiddenRows = 0 }: ExportContext): ExportTable {
   const q = comparativo.query;
-  const labels = columnLabels(q.fiscalYear);
+  const labels = columnLabels(q.fiscalYear, q.moment);
+  const cols = momentOf(q.moment).compare.estimate === 'no-aplica' ? COLS.filter((c) => !['estimated', 'diffEstimate', 'pctEstimate'].includes(c)) : COLS;
   const mon = monthName(q.month).slice(0, 3).toUpperCase();
   return {
-    title: `Ingresos presupuestarios recaudados ${describeScope(q)}`,
+    title: reportTitle(describeScope(q), q.moment),
     notice: 'DEMOSTRACIÓN · Datos sintéticos de prototipo. No son cifras oficiales ni provienen de SIAF.',
     meta: [
-      `Vista: ${q.viewMode === 'monthly' ? 'mensual' : 'acumulada'}`,
+      `Momento del ingreso: ${momentOf(q.moment).label}${momentOf(q.moment).id === 'recaudado' ? '' : ' (cifras de ejemplo; comparaciones pendientes de validación)'}`,
+      `Vista: ${viewModeLabel(q.viewMode).toLowerCase()}`,
+      `Periodo consultado: ${describeScope(q)}`,
       ...filters,
-      ...(comparativo.isPartial ? [`Periodo parcial: recaudación registrada hasta ${monthName(comparativo.revenueThroughMonth!).toLowerCase()}; comparaciones N/D.`] : []),
+      ...(comparativo.isPartial ? [`Periodo parcial: ${momentOf(q.moment).id === 'recaudado' ? 'recaudación registrada' : `${momentOf(q.moment).label.toLowerCase()} registrado`} hasta ${monthName(comparativo.revenueThroughMonth!).toLowerCase()}; comparaciones N/D.`] : []),
+      ...(hiddenRows ? [`Filas ocultas: ${hiddenRows} conceptos sin movimiento (cifras «Sin información» o cero) no se exportan; los totales y subtotales sí los incluyen.`] : []),
       `Generado: ${generatedAt.toLocaleString('es-MX')}`,
     ],
-    header: ['Concepto', ...COLS.map((c) => labels[c])],
+    header: ['Concepto', ...cols.map((c) => labels[c])],
+    columns: [...cols],
     body: rows.map((r) => ({
       depth: r.depth,
-      emphasis: r.kind !== 'clase',
-      cells: [r.label, ...COLS.map((c) => cell(r[c]))],
+      emphasis: !['clase', 'concepto', 'subconcepto'].includes(r.kind),
+      cells: [r.label, ...cols.map((c) => cell(r[c]))],
     })),
-    sheetName: `${q.viewMode === 'monthly' ? mon : `ENE-${mon}`} ${q.fiscalYear} DEMO`,
+    sheetName: `${periodStart(q) === q.month ? mon : `${monthName(periodStart(q)).slice(0, 3).toUpperCase()}-${mon}`} ${q.fiscalYear} DEMO`,
   };
 }
 
@@ -72,7 +82,7 @@ export async function buildWorkbook(ExcelJS: typeof ExcelJSType, t: ExportTable)
       if (i === 0) return;
       const c = row.getCell(i + 1);
       c.alignment = { horizontal: 'right' };
-      if (typeof v === 'number') c.numFmt = PCT_COLS.has(COLS[i - 1]) ? '0.00' : '#,##0.00';
+      if (typeof v === 'number') c.numFmt = PCT_COLS.has(t.columns[i - 1]) ? '0.00' : '#,##0.00';
     });
   });
   ws.getColumn(1).width = 60;

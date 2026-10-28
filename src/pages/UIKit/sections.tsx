@@ -179,6 +179,7 @@ export function ComponentsSection() {
   const [panelOpen, setPanelOpen] = useState(false);
   const [cellSel, setCellSel] = useState<string | null>(null);
   const [mun, setMun] = useState<string[]>(['campeche', 'carmen']);
+  const [munAll, setMunAll] = useState<string[]>([]);
   const [niveles, setNiveles] = useState<string[]>(['rubro', 'tipo', 'clase']);
   const [fav, setFav] = useState(false);
   const toggleFilter = (id: string) => setFilters((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
@@ -404,7 +405,7 @@ export function ComponentsSection() {
         </FilterBar>
       </Section>
 
-      <Section title="MultiSelect · FilterChipGroup" description="MultiSelect = lista desplegable de selección múltiple con la anatomía de Select: resumen visible (ninguno → texto vacío, 1–2 → nombres, 3+ → conteo), casillas en un Popover, «Elegir todos» y «Limpiar». FilterChipGroup = selección múltiple con chips de filtro (aria-pressed) dentro de un fieldset.">
+      <Section title="MultiSelect · FilterChipGroup" description="MultiSelect = lista desplegable de selección múltiple con la anatomía de Select: resumen visible (ninguno → texto vacío, 1–2 → nombres, 3+ → conteo), casillas en un Popover, «Elegir todos» y «Limpiar». Con allOption, la primera casilla es la opción explícita sin filtro («Todos los municipios»), que sustituye a «Elegir todos» y «Limpiar», y selectionNote explica qué representa la selección. FilterChipGroup = selección múltiple con chips de filtro (aria-pressed) dentro de un fieldset.">
         <FilterBar aria-label="Ejemplo de selección múltiple">
           <MultiSelect
             label="Municipio"
@@ -412,6 +413,16 @@ export function ComponentsSection() {
             onChange={setMun}
             emptyText="Todos los municipios"
             countText={(n) => `${n} municipios`}
+            options={[{ value: 'campeche', label: 'Campeche' }, { value: 'carmen', label: 'Carmen' }, { value: 'champoton', label: 'Champotón' }, { value: 'escarcega', label: 'Escárcega' }]}
+          />
+          <MultiSelect
+            label="Municipio (con opción Todos)"
+            value={munAll}
+            onChange={setMunAll}
+            emptyText="Todos los municipios"
+            countText={(n) => `${n} municipios`}
+            allOption="Todos los municipios"
+            selectionNote="Las cifras serán la suma de los municipios elegidos."
             options={[{ value: 'campeche', label: 'Campeche' }, { value: 'carmen', label: 'Carmen' }, { value: 'champoton', label: 'Champotón' }, { value: 'escarcega', label: 'Escárcega' }]}
           />
           <FilterChipGroup

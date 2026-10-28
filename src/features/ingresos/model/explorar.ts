@@ -1,6 +1,7 @@
 import { na, sumCalcs, toCents, ok } from './calc';
 import { compareMeasures, factsFor, findLine, hasGeographyFilter, leafMeasure, reportTree, resolveScope, type Measure, type Measures, type QueryScope } from './comparativo';
 import { leafConfigs } from '../data/structure';
+import { momentOf } from './momentos';
 import type { Calc, ClassificationLevel, ClassificationNode, ComparativoQuery, Dataset, ReportLine, RevenueFact } from './types';
 
 /**
@@ -116,7 +117,7 @@ export function buildExploration(ds: Dataset, q: ExploreQuery): Exploration {
   const ownPrefixes = node ? [node.id] : children.map((c) => c.id);
   const totalMeasures = measuresFor(ds, ownPrefixes, q, scope);
   const row = (id: string, label: string, kind: ExploreRowKind, m: Measures, extra: Partial<ExploreRow> = {}): ExploreRow => ({
-    id, label, kind, drillable: false, ...compareMeasures(m, scope.isPartial), ...extra,
+    id, label, kind, drillable: false, ...compareMeasures(m, scope.isPartial, q.moment), ...extra,
   });
 
   let rows: ExploreRow[];
@@ -159,7 +160,8 @@ export interface MovementList {
 
 /** Movimientos sintéticos de recaudación del ejercicio que forman la cifra de un nodo (S-22). */
 export function movementsFor(ds: Dataset, q: ExploreQuery, measure: Extract<Measure, 'actual' | 'priorYear'> = 'actual', limit = 25): MovementList {
-  if (!q.nodeId) return { count: 0, total: na('sin-informacion'), items: [] };
+  // Solo los momentos con movimientos de ejemplo (Recaudado, Devengado); Estimado y Modificado son montos de la Ley.
+  if (!q.nodeId || momentOf(q.moment).coverage !== 'recaudacion' || momentOf(q.moment).status !== 'disponible') return { count: 0, total: na('sin-informacion'), items: [] };
   const scope = resolveScope(ds, q);
   const facts = (factsFor(ds, pseudoLine(q.nodeId), measure, q, scope) as RevenueFact[])
     .slice()

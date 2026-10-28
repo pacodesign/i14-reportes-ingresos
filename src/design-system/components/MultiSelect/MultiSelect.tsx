@@ -24,6 +24,14 @@ export interface MultiSelectProps {
   emptyText: string;
   /** Resumen con 3 o más elegidos: p. ej. (n) => `${n} municipios`. */
   countText: (n: number) => string;
+  /**
+   * Opción explícita "sin filtro" al inicio de la lista (p. ej. "Todos los municipios"): marcada cuando no hay
+   * selección; al elegirla se restablece. Úsala cuando "ninguno elegido" NO equivale a "todos marcados" (el
+   * estado sin filtro incluye datos que ninguna opción cubre). Sustituye a "Elegir todos" y "Limpiar".
+   */
+  allOption?: string;
+  /** Aviso dentro del panel mientras hay opciones elegidas (p. ej. qué representa la cifra). */
+  selectionNote?: string;
   supportingText?: string;
   fullWidth?: boolean;
   className?: string;
@@ -34,7 +42,7 @@ export interface MultiSelectProps {
  * El botón abre un `Popover` con casillas (fieldset/legend), "Elegir todos" y "Limpiar".
  * Esc o clic fuera cierran y devuelven el foco al botón. El resumen visible es el nombre accesible.
  */
-export function MultiSelect({ label, options, value, onChange, emptyText, countText, supportingText, fullWidth, className }: MultiSelectProps) {
+export function MultiSelect({ label, options, value, onChange, emptyText, countText, allOption, selectionNote, supportingText, fullWidth, className }: MultiSelectProps) {
   const [open, setOpen] = useState(false);
   const [align, setAlign] = useState<'start' | 'end'>('start');
   const anchorRef = useRef<HTMLButtonElement>(null);
@@ -75,6 +83,8 @@ export function MultiSelect({ label, options, value, onChange, emptyText, countT
           >
             <span className="ds-visually-hidden">{label}: </span>
             <span className={styles.summary}>{summary}</span>
+            {/* Con 3+ el resumen visible es un conteo; el nombre accesible lleva la lista completa. */}
+            {chosen.length > 2 && <span className="ds-visually-hidden"> ({chosen.map((o) => o.label).join(', ')})</span>}
           </button>
           <span aria-hidden="true" className={tf.label}>{label}</span>
         </div>
@@ -85,14 +95,20 @@ export function MultiSelect({ label, options, value, onChange, emptyText, countT
         <Popover open={open} onClose={close} anchorRef={anchorRef} id={panelId} align={align} width={PANEL_WIDTH} aria-label={label}>
           <fieldset className={styles.list}>
             <legend className="ds-visually-hidden">{label}</legend>
+            {allOption && (
+              <Checkbox label={allOption} checked={selected.length === 0} onChange={() => commit([])} className={cx(styles.option, styles.allOption)} />
+            )}
             {options.map((o) => (
               <Checkbox key={o.value} label={o.label} checked={selected.includes(o.value)} onChange={() => toggle(o.value)} className={styles.option} />
             ))}
           </fieldset>
-          <div className={styles.actions}>
-            <Button variant="text" size="small" onClick={() => commit(options.map((o) => o.value))} disabled={selected.length === options.length}>Elegir todos</Button>
-            <Button variant="text" size="small" onClick={() => commit([])} disabled={selected.length === 0}>Limpiar</Button>
-          </div>
+          {selectionNote && selected.length > 0 && <p className={styles.note} aria-live="polite">{selectionNote}</p>}
+          {!allOption && (
+            <div className={styles.actions}>
+              <Button variant="text" size="small" onClick={() => commit(options.map((o) => o.value))} disabled={selected.length === options.length}>Elegir todos</Button>
+              <Button variant="text" size="small" onClick={() => commit([])} disabled={selected.length === 0}>Limpiar</Button>
+            </div>
+          )}
         </Popover>
       </div>
       {supportingText && <div id={helperId} className={tf.supporting}><span>{supportingText}</span></div>}

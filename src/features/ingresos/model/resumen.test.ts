@@ -74,6 +74,13 @@ describe('ingresos no presupuestarios (S-28)', () => {
 });
 
 describe('avance (S-16)', () => {
+  it('rango: avance del periodo = recaudado ÷ estimado de marzo a junio; anual = enero → junio ÷ LI anual', () => {
+    const r = buildResumen(ds, q({ viewMode: 'range', startMonth: 3, month: 6 }));
+    expect(r.total.progressPeriod.value).toBeCloseTo((r.total.row.actual.value! / r.total.row.estimated.value!) * 100, 8);
+    const ytd = buildComparativo(ds, q({ month: 6 })).rows[0].actual.value!;
+    expect(r.total.yearToDateActual.value).toBeCloseTo(ytd, 2);
+  });
+
   it('avance del periodo = recaudado ÷ estimado × 100 = "% vs. LI" + 100', () => {
     const t = buildResumen(ds, q()).total;
     expect(t.progressPeriod.value).toBeCloseTo((t.row.actual.value! / t.row.estimated.value!) * 100, 8);

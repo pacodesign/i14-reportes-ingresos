@@ -34,7 +34,7 @@ let p = await newPage();
 await p.goto(BASE + '/comparativo');
 await p.waitForURL(/ejercicio=2026&periodo=7/);
 await table(p).waitFor();
-check('Por defecto: 2026, julio, acumulado', await p.getByRole('heading', { name: 'Ingresos presupuestarios recaudados enero a julio 2026' }).isVisible());
+check('Por defecto: 2026, julio, acumulado', await p.getByRole('heading', { name: 'Ingresos presupuestarios recaudados Enero–julio de 2026' }).isVisible());
 
 // Reconciliación en pantalla: total = fuentes locales + federales (recaudado 2026, columna 3 = índice 2)
 const total = num(await cellText(p, 'Total de ingresos presupuestarios recaudados', 2));
@@ -51,25 +51,25 @@ await p.screenshot({ path: OUT + 'f2-comparativo-1440.png', fullPage: true });
 // Vista mensual (URL) y consistencia
 await p.getByText('Mensual', { exact: true }).click();
 await p.waitForURL(/vista=mensual/);
-const monthlyTitle = await p.getByRole('heading', { name: 'Ingresos presupuestarios recaudados julio 2026' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+const monthlyTitle = await p.getByRole('heading', { name: 'Ingresos presupuestarios recaudados Julio de 2026' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
 check('Vista mensual cambia título y URL', monthlyTitle);
 await p.reload();
 check('Vista se conserva al recargar', await p.getByRole('radio', { name: 'Mensual' }).isChecked());
 
 // Mes sin recaudación (septiembre) mensual → sin información
-await p.getByLabel('Periodo (mes)').selectOption('9');
+await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('9');
 await p.waitForURL(/periodo=9/);
 check('Septiembre mensual: banner "Sin recaudación registrada"', await p.getByText('Sin recaudación registrada').isVisible());
 check('Septiembre mensual: recaudado = "Sin información"', (await cellText(p, 'Total de ingresos presupuestarios recaudados', 2)) === 'Sin información');
 // Acumulado septiembre → parcial
 await p.getByText('Acumulado', { exact: true }).click();
 await p.waitForURL(/vista=acumulado/);
-check('Acumulado a septiembre: aviso de periodo parcial', await p.getByText('Periodo parcial').isVisible());
+check('Acumulado a septiembre: aviso de periodo parcial', await p.getByText(/está registrada hasta/).waitFor({ timeout: 3000 }).then(() => true, () => false));
 check('Parcial: % vs LI = N/D', (await cellText(p, 'Total de ingresos presupuestarios recaudados', 6)) === 'N/D');
 await p.screenshot({ path: OUT + 'f2-parcial.png' });
 
 // Rubro
-await p.getByLabel('Periodo (mes)').selectOption('7');
+await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('7');
 await p.getByRole('combobox', { name: 'Rubro' }).selectOption({ label: 'Impuestos' });
 await p.waitForURL(/rubro=r-1/);
 const firstLabel = await table(p).locator('tbody tr').first().locator('th').innerText();
@@ -86,7 +86,7 @@ const munBtn = p.getByRole('button', { name: /^Municipio:/ });
 check('Municipio: muestra "Todos los municipios" sin selección', (await munBtn.innerText()).includes('Todos los municipios'));
 await munBtn.click();
 const munPanel = p.getByRole('region', { name: 'Municipio' });
-check('Municipio: lista con los 13 municipios', (await munPanel.getByRole('checkbox').count()) === 13);
+check('Municipio: «Todos los municipios» (marcado) + los 13 municipios', (await munPanel.getByRole('checkbox').count()) === 14 && (await munPanel.getByRole('checkbox', { name: 'Todos los municipios' }).isChecked()));
 await munPanel.getByText('Campeche', { exact: true }).click(); // clic en la etiqueta, como un usuario
 await p.waitForURL(/geo=mun-campeche(&|$)/);
 await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqueta, como un usuario
@@ -94,7 +94,7 @@ await p.waitForURL(/geo=mun-campeche%2Cmun-carmen|geo=mun-campeche,mun-carmen/);
 await p.keyboard.press('Escape');
 check('Municipio: Esc cierra y devuelve el foco al botón', (await munPanel.count()) === 0 && (await munBtn.evaluate((el) => el === document.activeElement)));
 check('Municipio: resumen "Campeche, Carmen"', (await munBtn.innerText()).includes('Campeche, Carmen'));
-check('Municipio: aviso y estimado N/D', (await p.getByText('Consulta por municipio').isVisible()) && (await cellText(p, 'Total de ingresos presupuestarios recaudados', 1)) === 'N/D');
+check('Municipio: aviso de suma y estimado N/D', (await p.getByText(/Las cifras agregadas son la suma de Campeche y Carmen/).isVisible()) && (await cellText(p, 'Total de ingresos presupuestarios recaudados', 1)) === 'N/D');
 const both = num(await cellText(p, 'Ingresos de fuentes locales', 2));
 await munBtn.click();
 await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqueta, como un usuario
@@ -105,7 +105,7 @@ await munPanel.getByText('Carmen', { exact: true }).click(); // clic en la etiqu
 await p.waitForURL(/geo=mun-carmen(&|$)/);
 const carm = num(await cellText(p, 'Ingresos de fuentes locales', 2));
 check('Municipio: dos municipios = suma de cada uno', Math.abs(both - (camp + carm)) < 0.011, `${both} vs ${camp + carm}`);
-await munPanel.getByRole('button', { name: 'Limpiar' }).click();
+await munPanel.getByText('Todos los municipios', { exact: true }).click();
 await p.keyboard.press('Escape');
 await p.waitForURL((u) => !u.search.includes('geo='));
 

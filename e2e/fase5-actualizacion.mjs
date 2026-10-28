@@ -40,13 +40,13 @@ await p.getByText(/no se conecta a SIAF/).waitFor();
 check('Aviso permanente de simulación', await p.getByText(/no se conecta a SIAF ni modifica registros/).isVisible());
 check('Agosto 2026: estado Pendiente', (await status(p)).includes('Pendiente'));
 check('Agosto marcado como "Siguiente"', await p.locator('li', { hasText: 'Agosto' }).getByText('Siguiente').isVisible());
-check('Mes en el filtro marcado "sin recaudación"', (await p.getByRole('combobox', { name: 'Periodo (mes)' }).locator('option:checked').innerText()).includes('sin recaudación'));
+check('Mes en el filtro marcado "sin recaudación"', (await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).locator('option:checked').innerText()).includes('sin recaudación'));
 
 // No se salta periodos
-await p.getByRole('combobox', { name: 'Periodo (mes)' }).selectOption('9');
+await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('9');
 await p.waitForURL(/periodo=9/);
 check('Septiembre: botón deshabilitado y motivo', (await processBtn(p).isDisabled()) && (await p.getByText(/Primero procesa agosto 2026/).isVisible()));
-await p.getByRole('combobox', { name: 'Periodo (mes)' }).selectOption('8');
+await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('8');
 await p.waitForURL(/periodo=8/);
 
 // Escenario con error
@@ -71,7 +71,7 @@ check('Cinco comprobaciones en "Correcto"', checks === 5, `${checks}`);
 const banner = await p.getByText(/Se incorporaron \d+ movimientos sintéticos/).innerText();
 const processedTotal = num(banner.match(/por ([\d,.]+?) pesos/)[1]);
 check('Historial con 2 procesamientos (error y disponible)', (await p.getByRole('list', { name: 'Historial de procesamientos' }).getByRole('listitem').count()) === 2);
-check('Filtro de mes ya sin "sin recaudación"', !(await p.getByRole('combobox', { name: 'Periodo (mes)' }).locator('option:checked').innerText()).includes('sin recaudación'));
+check('Filtro de mes ya sin "sin recaudación"', !(await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).locator('option:checked').innerText()).includes('sin recaudación'));
 await p.screenshot({ path: OUT + 'f5-disponible.png', fullPage: true });
 
 // Flujo D: disponibilidad → consulta
@@ -95,7 +95,7 @@ const rootTotal = await p.locator('main table').first().locator('tbody tr').last
 check('Exploración: raíz de agosto = total procesado', Math.abs(num(rootTotal) - processedTotal) < 0.011);
 await p.reload();
 await p.locator('main table').first().waitFor();
-check('Se conserva al recargar (sesión)', !(await p.getByRole('combobox', { name: 'Periodo (mes)' }).locator('option:checked').innerText()).includes('sin recaudación'));
+check('Se conserva al recargar (sesión)', !(await p.getByRole('combobox', { name: /^Mes( de corte)?$/ }).locator('option:checked').innerText()).includes('sin recaudación'));
 
 // Restablecer
 await p.getByRole('link', { name: 'Actualizar información' }).click();

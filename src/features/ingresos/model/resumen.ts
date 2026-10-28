@@ -1,6 +1,7 @@
 import { CRI_RUBROS, CRI_TO_LINE } from '../data/structure';
 import { na, ok, progressPct, sumCalcs, toCents } from './calc';
 import { buildComparativo, compareMeasures, findLine, hasGeographyFilter, resolveScope, type Measures } from './comparativo';
+import { momentOf } from './momentos';
 import type { Calc, Comparativo, ComparativoQuery, ComparisonRow, Dataset, ReportLine } from './types';
 
 /**
@@ -48,18 +49,24 @@ export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
   const rowOf = (c: Comparativo) => new Map(c.rows.map((r) => [r.lineId, r]));
   const [period, cum, year] = [rowOf(comparativo), rowOf(cumulative), rowOf(annual)];
 
-  const lineOf = (line: ReportLine, label = line.label, code?: string): ResumenLine => {
-    const row = { ...period.get(line.id)!, label };
+  // Avance según la regla del momento (S-31): solo Recaudado lo calcula; los demás, pendiente o no aplica.
+  const progressRule = momentOf(q.moment).progress;
+  const progress = (a: Calc, b: Calc): Calc =>
+    progressRule === 'no-aplica' ? na('no-aplica-momento') : progressRule === 'pendiente' ? na('pendiente-validacion') : progressPct(a, b);
+
+  // Sin etiqueta propia se usa la de la fila del comparativo (el total ya viene rotulado con el momento).
+  const lineOf = (line: ReportLine, label?: string, code?: string): ResumenLine => {
+    const row = { ...period.get(line.id)!, ...(label ? { label } : {}) };
     const yearToDateActual = cum.get(line.id)!.actual;
     const annualEstimate = year.get(line.id)!.estimated;
     return {
       row,
       code,
       hasDetail: true,
-      progressPeriod: comparativo.isPartial && row.actual.value !== null ? na('periodo-parcial') : progressPct(row.actual, row.estimated),
+      progressPeriod: progressRule === 'valida' && comparativo.isPartial && row.actual.value !== null ? na('periodo-parcial') : progress(row.actual, row.estimated),
       annualEstimate,
       yearToDateActual,
-      progressAnnual: progressPct(yearToDateActual, annualEstimate),
+      progressAnnual: progress(yearToDateActual, annualEstimate),
     };
   };
 
@@ -87,7 +94,8 @@ export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
     comparativo,
     total: lineOf(ds.structure),
     breakdown,
-    nonBudget: buildNonBudget(ds, q),
+    // Los no presupuestarios son cobros (momento 7 del origen): solo acompañan a Recaudado.
+    nonBudget: momentOf(q.moment).id === 'recaudado' ? buildNonBudget(ds, q) : null,
     yearToDateThroughMonth: cumulative.revenueThroughMonth,
   };
 }

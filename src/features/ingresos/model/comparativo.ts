@@ -1,4 +1,5 @@
 import { difference, monthsInPeriod, na, sumCalcs, toCents, ok, variationPct } from './calc';
+import { momentOf, type ComparisonRule, type MomentId } from './momentos';
 import type {
   Calc, Comparativo, ComparativoQuery, ComparisonRow, Dataset, EstimateFact, ReportLine, RevenueFact,
 } from './types';
@@ -59,15 +60,18 @@ export interface QueryScope {
 }
 
 export function resolveScope(ds: Dataset, q: ComparativoQuery): QueryScope {
-  const months = monthsInPeriod(q.month, q.viewMode);
+  const months = monthsInPeriod(q.month, q.viewMode, q.startMonth);
   const cov = (y: number) => ds.coverage.find((c) => c.fiscalYear === y);
   const inRange = (list: number[] | undefined) => (list ?? []).filter((m) => months.includes(m));
-  const revenueMonths = inRange(cov(q.fiscalYear)?.revenueMonths);
+  // "revenueMonths" = meses con información del MOMENTO elegido: los de la recaudación registrada
+  // (Recaudado, Devengado) o los de la Ley calendarizada (Estimado, Modificado).
+  const dataMonths = (y: number) => (momentOf(q.moment).coverage === 'recaudacion' ? cov(y)?.revenueMonths : cov(y)?.estimateMonths);
+  const revenueMonths = inRange(dataMonths(q.fiscalYear));
   return {
     months,
     priorYear: q.fiscalYear - 1,
     revenueMonths,
-    priorRevenueMonths: inRange(cov(q.fiscalYear - 1)?.revenueMonths),
+    priorRevenueMonths: inRange(dataMonths(q.fiscalYear - 1)),
     estimateMonths: inRange(cov(q.fiscalYear)?.estimateMonths),
     isPartial: revenueMonths.length > 0 && revenueMonths.length < months.length,
   };
@@ -81,14 +85,28 @@ export function factsFor(ds: Dataset, line: ReportLine, measure: Measure, q: Com
   }
   const year = measure === 'actual' ? q.fiscalYear : scope.priorYear;
   const months = measure === 'actual' ? scope.revenueMonths : scope.priorRevenueMonths;
-  return ds.revenue.filter((f) =>
+  return momentFacts(ds, q.moment).filter((f) =>
     f.fiscalYear === year && months.includes(f.month) && belongs(f.classificationId, prefix)
-    && (!hasGeographyFilter(q) || (f.geographyId !== undefined && q.geographyIds!.includes(f.geographyId))));
+    && (!hasGeographyFilter(q) || ('geographyId' in f && f.geographyId !== undefined && q.geographyIds!.includes(f.geographyId))));
+}
+
+/** Hechos del momento del ingreso elegido (S-31). Cada momento tiene su propia fuente: nunca se reutiliza otra. */
+function momentFacts(ds: Dataset, momentId?: MomentId): Array<RevenueFact | EstimateFact> {
+  switch (momentOf(momentId).id) {
+    case 'recaudado': return ds.revenue;
+    case 'devengado': return ds.accrued;
+    case 'estimado': return ds.estimates;
+    // Supuesto de ejemplo (no validado): Modificado = Ley estimada + modificaciones.
+    case 'modificado': return [...ds.estimates, ...ds.modifications];
+    default: return [];
+  }
 }
 
 /** Valor de una medida en una hoja. Sin hechos → "sin información" (o "no aplica por municipio"), nunca 0. */
 export function leafMeasure(ds: Dataset, line: ReportLine, measure: Measure, q: ComparativoQuery, scope: QueryScope): Calc {
-  if (hasGeographyFilter(q) && (measure === 'estimated' || line.sinMunicipio)) return na('no-aplica-municipio');
+  const moment = momentOf(q.moment);
+  if (measure !== 'estimated' && moment.status === 'pendiente') return na('pendiente-validacion');
+  if (hasGeographyFilter(q) && (measure === 'estimated' || line.sinMunicipio || !moment.byMunicipio)) return na('no-aplica-municipio');
   const months = measure === 'actual' ? scope.revenueMonths : measure === 'priorYear' ? scope.priorRevenueMonths : scope.estimateMonths;
   if (months.length === 0) return na('sin-informacion');
   const facts: Array<RevenueFact | EstimateFact> = factsFor(ds, line, measure, q, scope);
@@ -119,24 +137,33 @@ function measuresOf(ds: Dataset, line: ReportLine, q: ComparativoQuery, scope: Q
   return m;
 }
 
-/** Diferencias, porcentajes y estado a partir de las tres medidas base (misma regla en comparativo y exploración). */
-export function compareMeasures(m: Measures, isPartial: boolean) {
+/**
+ * Diferencias, porcentajes y estado a partir de las tres medidas base (misma regla en comparativo y
+ * exploración). Las reglas del momento deciden si la comparación se calcula, queda pendiente o no aplica.
+ */
+export function compareMeasures(m: Measures, isPartial: boolean, momentId?: MomentId) {
+  const rules = momentOf(momentId).compare;
   // Rango parcial: la recaudación no cubre todos los meses → no se compara contra bases completas (S-11).
-  const compare = (fn: typeof difference, base: Calc) => (isPartial && m.actual.value !== null ? na('periodo-parcial') : fn(m.actual, base));
+  const compare = (fn: typeof difference, base: Calc, rule: ComparisonRule) =>
+    rule === 'no-aplica' ? na('no-aplica-momento')
+      : rule === 'pendiente' ? na('pendiente-validacion')
+        : isPartial && m.actual.value !== null ? na('periodo-parcial') : fn(m.actual, base);
   return {
     priorYear: m.priorYear,
     estimated: m.estimated,
     actual: m.actual,
-    diffPrior: compare(difference, m.priorYear),
-    pctPrior: compare(variationPct, m.priorYear),
-    diffEstimate: compare(difference, m.estimated),
-    pctEstimate: compare(variationPct, m.estimated),
+    diffPrior: compare(difference, m.priorYear, rules.priorYear),
+    pctPrior: compare(variationPct, m.priorYear, rules.priorYear),
+    diffEstimate: compare(difference, m.estimated, rules.estimate),
+    pctEstimate: compare(variationPct, m.estimated, rules.estimate),
     calculationStatus: (m.actual.value === null ? 'sin-informacion' : isPartial ? 'parcial' : 'completo') as ComparisonRow['calculationStatus'],
   };
 }
 
-function toRow(line: ReportLine, depth: number, m: Measures, isPartial: boolean): ComparisonRow {
-  return { lineId: line.id, label: line.label, kind: line.kind, depth, ...compareMeasures(m, isPartial) };
+function toRow(line: ReportLine, depth: number, m: Measures, isPartial: boolean, momentId?: MomentId): ComparisonRow {
+  // El total se rotula con el momento elegido: nunca «recaudados» si se consultan otras cifras.
+  const label = line.kind === 'total' ? `Total de ingresos presupuestarios ${momentOf(momentId).plural}` : line.label;
+  return { lineId: line.id, label, kind: line.kind, depth, ...compareMeasures(m, isPartial, momentId) };
 }
 
 /** Comparativo ejecutivo: filas en orden de lectura (padre antes que hijas) con subtotales y total. */
@@ -149,7 +176,7 @@ export function buildComparativo(ds: Dataset, q: ComparativoQuery): Comparativo 
 
   const rows: ComparisonRow[] = [];
   const walk = (line: ReportLine, depth: number) => {
-    rows.push(toRow(line, depth, measures.get(line.id)!, scope.isPartial));
+    rows.push(toRow(line, depth, measures.get(line.id)!, scope.isPartial, q.moment));
     line.children?.forEach((c) => walk(c, depth + 1));
   };
   walk(root, 0);

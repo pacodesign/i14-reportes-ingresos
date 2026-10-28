@@ -42,24 +42,24 @@ await page.screenshot({ path: OUT + 'resumen-claro-1440.png', fullPage: true });
 
 // 2. Filtros persistentes entre pantallas y al recargar
 await page.getByLabel('Ejercicio fiscal').selectOption('2025');
-await page.getByLabel('Periodo (mes)').selectOption('12');
+await page.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('12');
 await page.waitForURL(/ejercicio=2025&periodo=12/);
 await page.getByRole('link', { name: 'Comparativo de ingresos' }).click();
 await page.waitForURL(/\/comparativo\?/).catch(() => {});
-check('Filtros se conservan al navegar', /ejercicio=2025&periodo=12/.test(page.url()) && (await page.getByLabel('Periodo (mes)').inputValue()) === '12', page.url());
+check('Filtros se conservan al navegar', /ejercicio=2025&periodo=12/.test(page.url()) && (await page.getByRole('combobox', { name: /^Mes( de corte)?$/ }).inputValue()) === '12', page.url());
 await page.reload();
-check('Filtros se conservan al recargar', (await page.getByLabel('Ejercicio fiscal').inputValue()) === '2025' && (await page.getByLabel('Periodo (mes)').inputValue()) === '12');
-check('Resumen del periodo visible', (await page.getByText('Diciembre 2025').first().isVisible()));
+check('Filtros se conservan al recargar', (await page.getByLabel('Ejercicio fiscal').inputValue()) === '2025' && (await page.getByRole('combobox', { name: /^Mes( de corte)?$/ }).inputValue()) === '12');
+check('Resumen del periodo visible', (await page.getByText('Diciembre de 2025').first().isVisible()));
 // Cambiar a 2026 con diciembre seleccionado → se ajusta al último mes disponible (septiembre)
 await page.getByLabel('Ejercicio fiscal').selectOption('2026');
 await page.waitForURL(/ejercicio=2026&periodo=12/);
-check('Mes con estimado se conserva al cambiar de ejercicio', (await page.getByLabel('Periodo (mes)').inputValue()) === '12');
+check('Mes con estimado se conserva al cambiar de ejercicio', (await page.getByRole('combobox', { name: /^Mes( de corte)?$/ }).inputValue()) === '12');
 // URL inválida → normaliza
 await page.goto(BASE + '/explorar?ejercicio=1999&periodo=40');
 await page.waitForURL(/ejercicio=2026&periodo=7/);
 check('URL con valores inválidos se normaliza', true, page.url());
 // Navegar desde el menú sin query conserva la última selección
-await page.getByLabel('Periodo (mes)').selectOption('3');
+await page.getByRole('combobox', { name: /^Mes( de corte)?$/ }).selectOption('3');
 await page.waitForURL(/periodo=3/);
 await page.goto(BASE + '/actualizar');
 await page.waitForURL(/ejercicio=2026&periodo=3/);
@@ -70,7 +70,7 @@ check('Etiqueta "Prototipo · Datos de demostración" visible', await page.getBy
 await page.goto(BASE + '/comparativo');
 await page.getByText('Mensual', { exact: true }).click();
 await page.waitForTimeout(100);
-check('Segmentado cambia la vista', await page.getByText(/Vista mensual: marzo 2026/).isVisible());
+check('Segmentado cambia la vista', await page.getByText(/Mensual: Marzo de 2026/).first().isVisible());
 await page.goto(BASE + '/explorar');
 const opener = page.getByRole('table').first().locator('tbody tr').first().locator('td button').first();
 await opener.click();

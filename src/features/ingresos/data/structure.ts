@@ -16,6 +16,11 @@ export interface LeafConfig {
   sinMunicipio?: boolean;
   /** Casos de borde deliberados del dataset. */
   edge?: 'sin-anio-anterior' | 'estimado-cero';
+  /**
+   * Concepto ESTACIONAL de ejemplo (S-32): solo tiene Ley, recaudación y devengado en estos meses; el resto del
+   * año no tiene movimiento. Sirve para demostrar «Mostrar conceptos sin movimiento». Se genera con semilla propia.
+   */
+  months?: number[];
 }
 
 const leaf = (c: LeafConfig): ReportLine & { config: LeafConfig } => ({
@@ -61,6 +66,7 @@ export const reportStructure: ReportLine = {
               leaf({ prefix: '4.3.01', label: 'Por servicios prestados por las autoridades del Registro Civil', annualEstimate: 41_000_000, concepts: 2 }),
               leaf({ prefix: '4.3.02', label: 'Por servicios del Registro Público de la Propiedad y del Comercio', annualEstimate: 63_000_000, concepts: 2 }),
               leaf({ prefix: '4.3.03', label: 'Por certificaciones y copias certificadas', annualEstimate: 12_400_000, concepts: 1 }),
+              leaf({ prefix: '4.3.09', label: 'Derechos de temporada (ejemplo)', annualEstimate: 2_400_000, concepts: 1, months: [1, 2, 12] }),
             ] },
             { id: 't-4.5', label: 'Accesorios de derechos', kind: 'tipo', children: [
               leaf({ prefix: '4.5.01', label: 'Recargos', annualEstimate: 1_600_000, concepts: 1 }),
@@ -72,6 +78,7 @@ export const reportStructure: ReportLine = {
             { id: 't-5.1', label: 'Productos', kind: 'tipo', children: [
               leaf({ prefix: '5.1.01', label: 'Intereses financieros', annualEstimate: 118_000_000, concepts: 2 }),
               leaf({ prefix: '5.1.02', label: 'Enajenación de bienes muebles e inmuebles', annualEstimate: 6_500_000, concepts: 1 }),
+              leaf({ prefix: '5.1.09', label: 'Productos de temporada (ejemplo)', annualEstimate: 1_800_000, concepts: 1, months: [11, 12] }),
             ] },
           ],
         },
@@ -80,6 +87,7 @@ export const reportStructure: ReportLine = {
             { id: 't-6.1', label: 'Aprovechamientos', kind: 'tipo', children: [
               leaf({ prefix: '6.1.01', label: 'Multas', annualEstimate: 8_200_000, concepts: 1 }),
               leaf({ prefix: '6.1.02', label: 'Indemnizaciones', annualEstimate: 2_300_000, concepts: 1 }),
+              leaf({ prefix: '6.1.05', label: 'Aprovechamientos de temporada (ejemplo)', annualEstimate: 900_000, concepts: 1, months: [4] }),
               leaf({ prefix: '6.1.09', label: 'Otros aprovechamientos', annualEstimate: 0, concepts: 1, edge: 'estimado-cero' }),
             ] },
           ],

@@ -114,7 +114,7 @@ check('CTA "Ver comparativo completo" conserva filtros', /vista=mensual/.test(p.
 // Parcial y municipio
 await p.goto(BASE + '/resumen?ejercicio=2026&periodo=9&vista=acumulado');
 await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();
-check('Septiembre acumulado: aviso parcial', await p.getByText('Periodo parcial').isVisible());
+check('Septiembre acumulado: aviso parcial', await p.getByText(/está registrada hasta/).isVisible());
 check('Parcial: avance del periodo N/D', (await kpiValue(p, 'Avance')) === 'N/D');
 const sec2 = await kpi(p, 'Avance').getByText(/^Anual/).locator('..').innerText();
 check('Parcial: avance anual sí se muestra', /\d/.test(sec2), sec2);
@@ -124,7 +124,7 @@ await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();
 check('Municipio: estimado y avance N/D con aviso', (await kpiValue(p, 'Ley de Ingresos estimada')) === 'N/D' && (await kpiValue(p, 'Avance')) === 'N/D' && (await p.getByText('Consulta por municipio').isVisible()));
 await p.getByRole('button', { name: /^Municipio:/ }).click();
 const munOpts = await p.getByRole('region', { name: 'Municipio' }).getByRole('checkbox').evaluateAll((els) => els.map((e) => e.closest('label').lastElementChild.textContent.trim()));
-check('Filtro "Municipio" (multiselect) con los 13 municipios de Campeche', munOpts.length === 13 && munOpts.includes('Campeche') && munOpts.includes('Carmen') && munOpts.includes('Dzitbalché'), munOpts.join(', '));
+check('Filtro "Municipio" (multiselect): «Todos los municipios» + los 13 municipios de Campeche', munOpts.length === 14 && munOpts[0] === 'Todos los municipios' && munOpts.includes('Campeche') && munOpts.includes('Carmen') && munOpts.includes('Dzitbalché'), munOpts.join(', '));
 await p.keyboard.press('Escape');
 await p.goto(BASE + '/resumen?ejercicio=2026&periodo=9&vista=mensual');
 await p.getByRole('table', { name: /Resumen por rubro/ }).waitFor();

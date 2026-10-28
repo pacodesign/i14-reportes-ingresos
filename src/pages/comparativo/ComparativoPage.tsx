@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { BentoGrid, Button, FilterBar, FilterChipGroup, SegmentedButton, Tag, Text, Tile, useSnackbar } from '@ds/index';
+import { BentoGrid, Button, FilterBar, FilterChipGroup, Tag, Text, Tile, useSnackbar } from '@ds/index';
 import { PageHeader } from '../../app/PageHeader';
 import { sectionById } from '../../app/navigation';
 import { useGlobalFilters } from '../../features/filters/FiltersProvider';
-import { describeGeographies, writeFilters } from '../../features/filters/model/filters';
+import { geographySum, listGeographies, writeFilters, viewModeLabel } from '../../features/filters/model/filters';
 import { CifraDetailPanel } from '../../features/ingresos/components/CifraDetailPanel';
 import { ConsultaNotices } from '../../features/ingresos/components/ConsultaNotices';
+import { HiddenRowsNotice, WithoutMovementSwitch } from '../../features/ingresos/components/WithoutMovement';
+import { visibleRows } from '../../features/ingresos/model/visibility';
 import { ComparativoTable, type CellRef } from '../../features/ingresos/components/ComparativoTable';
 import { useDataset } from '../../features/ingresos/DatasetProvider';
 import { downloadComparativoXlsx } from '../../features/ingresos/export/exportXlsx';
 import { buildComparativo, DETAIL_LEVELS, findLine, reportTree, selectLevels, type DetailLevel } from '../../features/ingresos/model/comparativo';
 import type { ColumnId } from '../../features/ingresos/model/detail';
 import { nodeForLine } from '../../features/ingresos/model/explorar';
-import { describeScope } from '../../features/ingresos/model/format';
+import { describeScope, reportTitle } from '../../features/ingresos/model/format';
+import { momentOf } from '../../features/ingresos/model/momentos';
 import type { Dataset, ViewMode } from '../../features/ingresos/model/types';
 import { usePageTitle } from '../../shared/usePageTitle';
 
@@ -26,7 +29,7 @@ const DEFAULT_LEVELS: DetailLevel[] = ['rubro', 'tipo', 'clase'];
 export function ComparativoPage() {
   usePageTitle(section.label);
   const { dataset } = useDataset();
-  const { filters, rubroOptions, geographyOptions, setFilters } = useGlobalFilters();
+  const { filters, rubroOptions, geographyOptions } = useGlobalFilters();
   const view: ViewMode = filters.viewMode;
   const [params] = useSearchParams();
   const [selected, setSelectedState] = useState<CellRef | null>(null);
@@ -54,14 +57,24 @@ export function ComparativoPage() {
   const snackbar = useSnackbar();
 
   const query = useMemo(
-    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, viewMode: view, rubroId: filters.rubroId, geographyIds: filters.geographyIds }),
+    () => ({ fiscalYear: filters.fiscalYear, month: filters.month, startMonth: filters.startMonth, viewMode: view, rubroId: filters.rubroId, geographyIds: filters.geographyIds, moment: filters.moment }),
     [filters, view],
   );
   const comparativo = useMemo(() => buildComparativo(dataset, query), [dataset, query]);
-  const rows = useMemo(() => selectLevels(comparativo.rows, levels), [comparativo, levels]);
+  // Nivel de detalle y, después, la preferencia de filas sin movimiento: solo presentación, los totales no cambian.
+  const visible = useMemo(
+    () => visibleRows(selectLevels(comparativo.rows, levels), {
+      showWithoutMovement: !filters.hideWithoutMovement,
+      moment: query.moment,
+      amounts: (r) => r,
+      keep: (r) => r.kind === 'total' || r.kind === 'grupo',
+    }),
+    [comparativo, levels, filters.hideWithoutMovement, query.moment],
+  );
+  const rows = visible.rows;
   const rubroLabel = rubroOptions.find((o) => o.value === filters.rubroId)?.label;
-  const geoLabel = describeGeographies(filters.geographyIds, geographyOptions);
-  const title = `Ingresos presupuestarios recaudados ${describeScope(query)}`;
+  const geoLabel = geographySum(filters.geographyIds, geographyOptions);
+  const title = reportTitle(describeScope(query), query.moment);
   const selectedVisible = selected && rows.some((r) => r.lineId === selected.lineId) ? selected : null;
   const exploreHref = (lineId: string, column: ColumnId) => {
     const p = writeFilters(params, filters);
@@ -71,7 +84,6 @@ export function ComparativoPage() {
     return `/explorar?${p}`;
   };
 
-  const setView = (v: string) => setFilters({ viewMode: v as ViewMode });
 
   const exportXlsx = async () => {
     setExporting(true);
@@ -79,8 +91,9 @@ export function ComparativoPage() {
       await downloadComparativoXlsx({
         comparativo,
         rows,
-        filters: [`Rubro: ${rubroLabel ?? 'Todos'}`, `Municipio: ${geoLabel ?? 'Todos'}`, `Nivel de detalle: ${levels.length ? levels.map((l) => LEVEL_LABEL[l]).join(', ') : 'solo total y grupos'}`],
+        filters: [`Rubro: ${rubroLabel ?? 'Todos'}`, `Municipio: ${filters.geographyIds?.length ? `${filters.geographyIds.length > 1 ? 'suma de ' : ''}${listGeographies(filters.geographyIds, geographyOptions)} (sin lo que no tiene municipio asignado)` : 'Todos (incluye lo que no tiene municipio asignado)'}`, `Nivel de detalle: ${levels.length ? levels.map((l) => LEVEL_LABEL[l]).join(', ') : 'solo total y grupos'}`],
         generatedAt: new Date(),
+        hiddenRows: visible.hidden,
       });
       snackbar('Se descargó el Excel con las cifras de demostración que ves en pantalla.');
     } catch {
@@ -92,21 +105,21 @@ export function ComparativoPage() {
 
   return (
     <>
-      <PageHeader title={section.label} description={section.description} />
+      <PageHeader title={section.label} description={<>{describeSection(momentOf(filters.moment))} · <strong>{viewModeLabel(filters.viewMode)} · {describeScope(filters)}</strong></>} />
       <BentoGrid>
         <Tile span={12} variant="tonal" padding="dense">
           <FilterBar
             aria-label="Opciones del comparativo"
-            summary={`Vista ${view === 'monthly' ? 'mensual' : 'acumulada'}: ${describeScope(query)}. Selecciona cualquier cifra para ver su detalle.`}
+            summary={`${viewModeLabel(view)}: ${describeScope(query)}. Selecciona cualquier cifra para ver su detalle.`}
             actions={<Button icon="download" onClick={exportXlsx} disabled={exporting}>{exporting ? 'Generando…' : 'Exportar a Excel'}</Button>}
           >
-            <SegmentedButton label="Vista" value={view} onChange={setView} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'cumulative', label: 'Acumulado' }]} />
             <FilterChipGroup
               label="Nivel de detalle"
               value={levels}
               onChange={(v) => setLevels(v as DetailLevel[])}
               options={DETAIL_LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
             />
+            <WithoutMovementSwitch />
           </FilterBar>
         </Tile>
 
@@ -118,11 +131,12 @@ export function ComparativoPage() {
           subtitle={`Cifras en pesos${rubroLabel ? ` · ${rubroLabel}` : ''}${geoLabel ? ` · ${geoLabel}` : ''}`}
           actions={<Tag label="Datos de demostración" icon="science" tone="warning" />}
         >
+          <HiddenRowsNotice hidden={visible.hidden} />
           <div ref={tableRef}>
             <ComparativoTable comparativo={comparativo} rows={rows} caption={title} selected={selectedVisible ?? highlight} onSelect={setSelected} />
           </div>
           <Text variant="body-small" color="on-surface-variant">
-            <strong>N/D</strong>: no determinable (base cero, base sin información o periodo parcial). <strong>Sin información</strong>: no hay registros en el periodo. Las diferencias y porcentajes usan fórmulas de demostración.
+            <strong>0.00</strong>: cifra registrada en cero. <strong>Sin información</strong>: no hay registros en el periodo. <strong>N/D</strong>: no determinable (base cero, base sin información o periodo parcial). <strong>Sin movimiento en el periodo</strong>: concepto cuyas cifras de importe son todas «Sin información» o cero. Las diferencias y porcentajes usan fórmulas de demostración.
           </Text>
         </Tile>
       </BentoGrid>
@@ -130,6 +144,14 @@ export function ComparativoPage() {
       <CifraDetailPanel query={query} cell={selectedVisible} rubroLabel={rubroLabel} exploreHref={exploreHref} onClose={() => setSelected(null)} />
     </>
   );
+}
+
+/** Descripción de la página con el momento elegido; con Recaudado, la de siempre. */
+function describeSection(m: ReturnType<typeof momentOf>) {
+  if (m.id === 'recaudado') return section.description;
+  return m.compare.estimate === 'no-aplica'
+    ? 'Ley de Ingresos estimada contra el ejercicio anterior, mensual o acumulado.'
+    : `${m.label} contra Ley de Ingresos estimada y contra el ejercicio anterior, mensual o acumulado.`;
 }
 
 const COLUMNS: ColumnId[] = ['priorYear', 'estimated', 'actual', 'diffPrior', 'pctPrior', 'diffEstimate', 'pctEstimate'];

@@ -1,19 +1,16 @@
+import { viewModeLabel } from '../../filters/model/filters';
 import { useMemo } from 'react';
 import { Button, DataTable, Divider, SidePanel, Tag, Text, type DataTableColumn } from '@ds/index';
 import { useDataset } from '../DatasetProvider';
 import { sumCalcs } from '../model/calc';
+import { momentOf } from '../model/momentos';
 import { buildExploration, comparativoLineFor, LEVEL_LABEL, type Exploration, type ExploreRow } from '../model/explorar';
-import { columnLabels, describeScope, FORMULAS, formatCalc, NA_EXPLANATION } from '../model/format';
+import { columnLabels, describeScope, formatCalc, formulas, momentSource, NA_EXPLANATION } from '../model/format';
 import type { Calc } from '../model/types';
 import type { ExploreCell } from './ExploreTable';
 import { rowKey } from './ExploreTable';
 import styles from './ingresos.module.css';
 
-const SOURCE = {
-  priorYear: 'Suma de movimientos de recaudación del ejercicio anterior en los meses del periodo.',
-  estimated: 'Suma de la Ley de Ingresos estimada calendarizada en los meses del periodo.',
-  actual: 'Suma de movimientos de recaudación del ejercicio en los meses con captura.',
-} as const;
 
 export interface ExploreDetailPanelProps {
   exploration: Exploration;
@@ -42,7 +39,9 @@ export function ExploreDetailPanel({ exploration, cell, geographyLabel, drillHre
 
   if (!row || !cell) return <SidePanel open={false} onClose={onClose} title="">{null}</SidePanel>;
 
-  const labels = columnLabels(q.fiscalYear);
+  const labels = columnLabels(q.fiscalYear, q.moment);
+  const FORMULAS = formulas(q.moment);
+  const SOURCE = { priorYear: momentSource(q.moment, 'priorYear'), actual: momentSource(q.moment, 'actual'), estimated: 'Suma de la Ley de Ingresos estimada calendarizada en los meses del periodo.' };
   const kind = cell.column === 'pctPrior' || cell.column === 'pctEstimate' ? 'pct' : 'amount';
   const value: Calc = row[cell.column];
   const scopeYear = cell.column === 'priorYear' ? q.fiscalYear - 1 : q.fiscalYear;
@@ -51,7 +50,7 @@ export function ExploreDetailPanel({ exploration, cell, geographyLabel, drillHre
   const baseCol = cell.column === 'diffPrior' || cell.column === 'pctPrior' ? 'priorYear' : 'estimated';
 
   const disaggregation =
-    row.kind === 'municipio' ? `Recaudación registrada en ${row.label} para ${exploration.node?.label ?? 'todos los rubros'}. La Ley estimada no se distribuye por municipio.`
+    row.kind === 'municipio' ? `${q.moment && q.moment !== 'recaudado' ? `${momentOf(q.moment).label} registrado` : 'Recaudación registrada'} en ${row.label} para ${exploration.node?.label ?? 'todos los rubros'}. La Ley estimada no se distribuye por municipio.`
       : row.kind === 'sin-municipio' ? 'Movimientos sin municipio asignado en el dataset de ejemplo (transferencias federales y financiamientos). Se muestran aparte para que la suma cuadre sin asignarlos a un municipio.'
         : composition ? `Suma de ${composition.rows.length} ${LEVEL_LABEL[composition.level!][composition.rows.length === 1 ? 'one' : 'many']} del clasificador de ejemplo.`
           : node?.level === 'subconcepto' ? 'Último nivel del clasificador: la cifra es la suma de sus movimientos sintéticos.' : null;
@@ -83,7 +82,7 @@ export function ExploreDetailPanel({ exploration, cell, geographyLabel, drillHre
       </div>
       <dl className={styles.defs}>
         <dt>Ejercicio</dt><dd>{scopeYear}</dd>
-        <dt>Periodo</dt><dd>{q.viewMode === 'monthly' ? 'Mensual' : 'Acumulado'} · {describeScope({ ...q, fiscalYear: scopeYear })}</dd>
+        <dt>Periodo</dt><dd>{viewModeLabel(q.viewMode)} · {describeScope({ ...q, fiscalYear: scopeYear })}</dd>
         {node && <><dt>Nivel</dt><dd>{LEVEL_LABEL[node.level].one}</dd></>}
         {node && <><dt>Clave</dt><dd><span className={styles.mono}>{node.fullKey}</span> (sintética)</dd></>}
         <dt>Municipio</dt><dd>{row.kind === 'municipio' || row.kind === 'sin-municipio' ? row.label : geographyLabel ?? 'Todos'}</dd>

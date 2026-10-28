@@ -62,7 +62,7 @@ const CLASSIFICATION_LABELS: Record<string, string> = {
 function buildClassification(): ClassificationNode[] {
   const nodes = new Map<string, ClassificationNode>();
   const fullKey = (id: string) => {
-    const [r, t, c = '00', co = '00', sc = '00'] = id.split('.');
+    const [r, t = '0', c = '00', co = '00', sc = '00'] = id.split('.');
     // CI.TI.TF.FE · 1 presupuestario · TI 1 corriente / 3 financiamiento · TF/FE federal (5) o local (1). Formato observado; valores de ejemplo.
     return `1.${r === '0' ? '3' : '1'}.${r === '8' ? '1.5' : '1.1'}.${r}.${t}.${c}.${co}.${sc}`;
   };
@@ -101,6 +101,7 @@ function buildFacts(classification: ClassificationNode[]) {
   for (const sub of classification.filter((n) => n.level === 'subconcepto')) {
     const clase = sub.id.split('.').slice(0, 3).join('.');
     const cfg = cfgByClase.get(clase)!;
+    if (cfg.months) continue; // estacionales: se generan al final con semilla propia (no alteran las demás cifras)
     const siblings = classification.filter((n) => n.level === 'subconcepto' && n.id.startsWith(`${clase}.`)).length;
     const share = cfg.annualEstimate / siblings;
     const weights = range(1, 12).map(() => 0.7 + rand() * 0.6);
@@ -160,7 +161,55 @@ function buildFacts(classification: ClassificationNode[]) {
       }
     }
   }
-  return { revenue, estimates, pool, nonBudget };
+  // Momentos del ingreso (S-31). Devengado: cifras de ejemplo con semilla propia a partir de la Ley estimada
+  // del mes (± ruido), NUNCA copiadas de la recaudación. Registradas para todos los meses; las consultas solo
+  // ven los meses con información registrada (cobertura), como la recaudación.
+  const randDev = rng(SEED + 4);
+  const cfgOfSub = new Map(params.map((p) => [p.sub, p.cfg]));
+  const accrued: RevenueFact[] = [];
+  for (const e of estimates) {
+    const cfg = cfgOfSub.get(e.classificationId)!;
+    const base = cfg.edge === 'estimado-cero' ? 120_000 + randDev() * 200_000 : e.amount;
+    const total = cents(base * (0.9 + randDev() * 0.3));
+    const id = () => `DEV-DEMO-${String(++seq).padStart(6, '0')}`;
+    if (cfg.sinMunicipio) accrued.push({ sourceRecordId: id(), fiscalYear: e.fiscalYear, month: e.month, classificationId: e.classificationId, amount: total });
+    else for (const part of splitByMunicipio(total, randDev)) accrued.push({ sourceRecordId: id(), fiscalYear: e.fiscalYear, month: e.month, classificationId: e.classificationId, ...part });
+  }
+  // Modificaciones de ejemplo a la Ley estimada: por subconcepto y ejercicio, un ajuste de −6 % a +9 % a partir de un mes.
+  const randMod = rng(SEED + 5);
+  const modifications: EstimateFact[] = [];
+  for (const cov of coverage) {
+    for (const { sub } of params) {
+      const factor = -0.06 + randMod() * 0.15;
+      const from = 3 + Math.floor(randMod() * 6);
+      for (const e of estimates.filter((x) => x.fiscalYear === cov.fiscalYear && x.classificationId === sub && x.month >= from)) {
+        modifications.push({ fiscalYear: e.fiscalYear, month: e.month, classificationId: sub, amount: cents(e.amount * factor) });
+      }
+    }
+  }
+  // Conceptos ESTACIONALES de ejemplo (S-32): Ley, recaudación y devengado solo en sus meses; sin movimiento el
+  // resto del año. Semilla propia y al final, para que las cifras previas del dataset no cambien. Sin modificaciones.
+  const randSeason = rng(SEED + 6);
+  for (const sub of classification.filter((n) => n.level === 'subconcepto')) {
+    const cfg = cfgByClase.get(sub.id.split('.').slice(0, 3).join('.'))!;
+    if (!cfg.months) continue;
+    for (const cov of coverage) {
+      const annual = cov.fiscalYear === CURRENT_YEAR ? cfg.annualEstimate : cfg.annualEstimate / 1.04;
+      for (const month of cfg.months) {
+        const amount = cents((annual / cfg.months.length) * (0.8 + randSeason() * 0.4));
+        estimates.push({ fiscalYear: cov.fiscalYear, month, classificationId: sub.id, amount });
+        const total = cents(amount * (0.85 + randSeason() * 0.3));
+        const target = cov.revenueMonths.includes(month) ? revenue : cov.fiscalYear === CURRENT_YEAR ? pool : null;
+        for (const part of splitByMunicipio(total, randSeason)) {
+          target?.push({ sourceRecordId: `MOV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, ...part });
+        }
+        for (const part of splitByMunicipio(cents(amount * (0.9 + randSeason() * 0.3)), randSeason)) {
+          accrued.push({ sourceRecordId: `DEV-DEMO-${String(++seq).padStart(6, '0')}`, fiscalYear: cov.fiscalYear, month, classificationId: sub.id, ...part });
+        }
+      }
+    }
+  }
+  return { revenue, estimates, pool, nonBudget, accrued, modifications };
 }
 
 /** Genera el dataset completo; mismo resultado en cada llamada (semilla fija). */
@@ -173,7 +222,7 @@ export function buildSource(): { dataset: Dataset; pool: RevenueFact[] } {
   const classification = buildClassification();
   const facts = buildFacts(classification);
   return {
-    dataset: { structure: reportStructure, classification, geographies, revenue: facts.revenue, estimates: facts.estimates, coverage, nonBudgetRevenue: facts.nonBudget, mock: true },
+    dataset: { structure: reportStructure, classification, geographies, revenue: facts.revenue, estimates: facts.estimates, coverage, nonBudgetRevenue: facts.nonBudget, accrued: facts.accrued, modifications: facts.modifications, mock: true },
     pool: facts.pool,
   };
 }

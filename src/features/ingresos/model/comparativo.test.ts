@@ -6,6 +6,7 @@ import { buildWorkbook, toExportTable } from '../export/exportXlsx';
 import { toCents } from './calc';
 import { buildComparativo, DETAIL_LEVELS, findLine, leavesOf, reportTree, selectLevels } from './comparativo';
 import { cellDetail } from './detail';
+import { buildExploration } from './explorar';
 import type { ComparativoQuery, ComparisonRow, ReportLine } from './types';
 
 const q = (over: Partial<ComparativoQuery> = {}): ComparativoQuery => ({ fiscalYear: 2026, month: 7, viewMode: 'cumulative', ...over });
@@ -124,6 +125,60 @@ describe('varios municipios', () => {
     const [a, b] = geographies;
     const one = (ids: string[]) => v(buildComparativo(ds, q({ geographyIds: ids })).rows[0].actual)!;
     expect(one([a.id, b.id])).toBeCloseTo(one([a.id]) + one([b.id]), 2);
+  });
+  it('desglose por municipio: solo los elegidos, sin «Sin municipio asignado», y su suma = total = comparativo', () => {
+    const sel = q({ geographyIds: ['mun-carmen', 'mun-escarcega'] });
+    const ex = buildExploration(ds, { ...sel, nodeId: null, breakdown: 'municipio' });
+    expect(ex.rows.map((r) => r.id)).toEqual(['mun-carmen', 'mun-escarcega']);
+    expect(toCents(ex.rows.reduce((acc, r) => acc + v(r.actual)!, 0))).toBe(v(ex.total.actual));
+    expect(v(ex.total.actual)).toBe(v(buildComparativo(ds, sel).rows[0].actual));
+  });
+  it('«Todos» (sin filtro) ≠ marcar los 13: Todos incluye lo que no tiene municipio y la Ley estimada', () => {
+    const all = buildComparativo(ds, q()).rows[0];
+    const thirteen = buildComparativo(ds, q({ geographyIds: geographies.map((g) => g.id) })).rows[0];
+    expect(v(all.actual)!).toBeGreaterThan(v(thirteen.actual)!);
+    expect(thirteen.estimated.reason).toBe('no-aplica-municipio');
+    const ex = buildExploration(ds, { ...q(), nodeId: null, breakdown: 'municipio' });
+    expect(ex.rows.at(-1)!.kind).toBe('sin-municipio');
+    expect(toCents(ex.rows.reduce((acc, r) => acc + (v(r.actual) ?? 0), 0))).toBe(v(all.actual));
+  });
+});
+
+describe('rango personalizado (marzo–junio)', () => {
+  const range = q({ viewMode: 'range', startMonth: 3, month: 6 });
+
+  it('rango = Σ de los meses del rango, en las tres medidas', () => {
+    const r = byId(buildComparativo(ds, range).rows);
+    const monthly = [3, 4, 5, 6].map((m) => byId(buildComparativo(ds, q({ month: m, viewMode: 'monthly' })).rows));
+    for (const [id, row] of r) {
+      for (const m of ['priorYear', 'estimated', 'actual'] as const) {
+        const parts = monthly.map((mm) => v(mm.get(id)![m])).filter((x): x is number => x !== null);
+        if (v(row[m]) !== null) expect(v(row[m])).toBeCloseTo(toCents(parts.reduce((a, b) => a + b, 0)), 2);
+      }
+    }
+  });
+
+  it('rango = acumulado a junio − acumulado a febrero', () => {
+    const total = (qq: ReturnType<typeof q>) => v(buildComparativo(ds, qq).rows[0].actual)!;
+    expect(total(range)).toBeCloseTo(total(q({ month: 6 })) - total(q({ month: 2 })), 2);
+  });
+
+  it('rango con meses sin captura (junio–septiembre) → parcial, recaudación hasta julio', () => {
+    const c = buildComparativo(ds, q({ viewMode: 'range', startMonth: 6, month: 9 }));
+    expect(c.months).toEqual([6, 7, 8, 9]);
+    expect(c.isPartial).toBe(true);
+    expect(c.revenueThroughMonth).toBe(7);
+    expect(c.rows[0].pctEstimate).toEqual({ value: null, reason: 'periodo-parcial' });
+  });
+
+  it('rango completamente sin captura (agosto–octubre) → sin información', () => {
+    expect(buildComparativo(ds, q({ viewMode: 'range', startMonth: 8, month: 10 })).rows[0].actual).toEqual({ value: null, reason: 'sin-informacion' });
+  });
+
+  it('la exportación nombra la hoja con el rango', () => {
+    const t = toExportTable({ comparativo: buildComparativo(ds, range), rows: buildComparativo(ds, range).rows, filters: [], generatedAt: new Date(2026, 9, 28) });
+    expect(t.sheetName).toBe('MAR-JUN 2026 DEMO');
+    expect(t.title).toMatch(/Marzo–junio de 2026/);
   });
 });
 

@@ -11,6 +11,8 @@
 .rowLink { margin: -6px 0 -6px -12px; text-align: start; height: auto !important; min-height: 32px; max-width: 28rem; padding-block: 4px; white-space: normal !important; }
 .rowLink > span { white-space: normal; }
 .mutedCell { color: var(--md-sys-color-on-surface-variant); }
+/* Fila sin movimiento (S-32): marca textual, no solo color. */
+.noMovement { display: block; font: var(--md-sys-typescale-label-small); letter-spacing: var(--md-sys-typescale-label-small-tracking); color: var(--md-sys-color-on-surface-variant); }
 .progressCell { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-1); min-width: 7rem; }
 @media (max-width: 599px) {
   .defs { grid-template-columns: 1fr; gap: 2px; }
