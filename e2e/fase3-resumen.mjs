@@ -67,18 +67,20 @@ const rows = await table.locator('tbody tr').evaluateAll((trs) => trs.map((tr) =
   cells: [...tr.querySelectorAll('td')].map((td) => (td.querySelector('button') ? td.querySelector('button').firstChild.textContent : td.innerText.split('\n')[0])),
 })));
 const rubros = rows.slice(0, -1);
-check('Desglose: 10 rubros presupuestarios del CRI (0–9) + total', rubros.length === 10 && rubros.every((r, i) => r.label.startsWith(`${i} · `)) && rows.at(-1).label === T, rows.map((r) => r.label).join(' | '));
+// Orden institucional (S-34): 1 → 9 y el 0 al final. Columnas como el comparativo: año anterior · estimado · recaudado · diferencia · %.
+const ORDER = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+check('Desglose: 10 rubros presupuestarios del CRI (1–9 y 0 al final) + total', rubros.length === 10 && rubros.every((r, i) => r.label.startsWith(`${ORDER[i]} · `)) && rows.at(-1).label === T, rows.map((r) => r.label).join(' | '));
 // Equivalencia con el comparativo: el rubro 8 es el grupo de participaciones y aportaciones.
 const compLabel = (l) => (l.startsWith('8 · ') ? 'Participaciones, aportaciones, convenios, incentivos y fondos distintos de aportaciones' : l.replace(/^\d · /, ''));
-const withData = rubros.filter((r) => r.cells[0] !== 'Sin información');
-check('Desglose: cada rubro con datos = su fila del comparativo', withData.length === 6 && withData.every((r) => comp[compLabel(r.label)] && r.cells[0] === comp[compLabel(r.label)][2] && r.cells[1] === comp[compLabel(r.label)][1]), withData.map((r) => r.label.slice(0, 3)).join(' '));
-check('Desglose: rubros 2, 3, 7 y 9 en "Sin información"', ['2', '3', '7', '9'].every((c) => rubros.find((r) => r.label.startsWith(`${c} · `)).cells[0] === 'Sin información'));
-const sum = rubros.reduce((a, r) => a + (/\d/.test(r.cells[0]) ? num(r.cells[0]) : 0), 0);
+const withData = rubros.filter((r) => r.cells[2] !== 'Sin información');
+check('Desglose: cada rubro con datos = su fila del comparativo', withData.length === 6 && withData.every((r) => comp[compLabel(r.label)] && [0, 1, 2, 3].every((i) => r.cells[i] === comp[compLabel(r.label)][i])), withData.map((r) => r.label.slice(0, 3)).join(' '));
+check('Desglose: rubros 2, 3, 7 y 9 en "Sin información"', ['2', '3', '7', '9'].every((c) => rubros.find((r) => r.label.startsWith(`${c} · `)).cells[2] === 'Sin información'));
+const sum = rubros.reduce((a, r) => a + (/\d/.test(r.cells[2]) ? num(r.cells[2]) : 0), 0);
 check('Desglose: Σ rubros = total', Math.abs(sum - act) < 0.011, `${sum} vs ${act}`);
 const nbTable = p.getByRole('table', { name: /Ingresos no presupuestarios/ });
 const nb = await nbTable.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => ({ label: tr.querySelector('th').innerText.trim(), cells: [...tr.querySelectorAll('td')].map((td) => td.innerText.split('\n')[0]) })));
 check('No presupuestarios: A–D + total, en bloque aparte', nb.length === 5 && ['A', 'B', 'C', 'D'].every((c, i) => nb[i].label.startsWith(`${c} · `)), nb.map((r) => r.label.slice(0, 1)).join(' '));
-check('No presupuestarios: Σ = su total y estimado N/D', Math.abs(nb.slice(0, 4).reduce((a, r) => a + num(r.cells[0]), 0) - num(nb[4].cells[0])) < 0.011 && nb[0].cells[1] === 'N/D');
+check('No presupuestarios: Σ = su total y estimado N/D', Math.abs(nb.slice(0, 4).reduce((a, r) => a + num(r.cells[2]), 0) - num(nb[4].cells[2])) < 0.011 && nb[0].cells[1] === 'N/D');
 await p.screenshot({ path: OUT + 'f3-resumen-1440.png', fullPage: true });
 
 // Detalle desde KPI y desde celda

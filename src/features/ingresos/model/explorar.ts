@@ -1,6 +1,6 @@
 import { na, sumCalcs, toCents, ok } from './calc';
 import { compareMeasures, factsFor, findLine, hasGeographyFilter, leafMeasure, reportTree, resolveScope, type Measure, type Measures, type QueryScope } from './comparativo';
-import { leafConfigs } from '../data/structure';
+import { byInstitutionalOrder, leafConfigs } from '../data/structure';
 import { momentOf } from './momentos';
 import type { Calc, ClassificationLevel, ClassificationNode, ComparativoQuery, Dataset, ReportLine, RevenueFact } from './types';
 
@@ -84,8 +84,11 @@ function noGeographyMeasures(ds: Dataset, prefixes: string[], q: ComparativoQuer
   return m.priorYear.value === null && m.actual.value === null ? null : m;
 }
 
+/** Hijos de un nodo; en la raíz, los rubros en orden institucional (S-34: 1 → 9 y el 0 al final). */
 export const childrenOf = (ds: Dataset, nodeId: string | null) =>
-  ds.classification.filter((n) => (nodeId === null ? n.level === 'rubro' : n.parentId === nodeId));
+  nodeId === null
+    ? ds.classification.filter((n) => n.level === 'rubro').sort(byInstitutionalOrder((n) => n.id))
+    : ds.classification.filter((n) => n.parentId === nodeId);
 
 export function pathTo(ds: Dataset, nodeId: string | null): ClassificationNode[] {
   const byId = new Map(ds.classification.map((n) => [n.id, n]));

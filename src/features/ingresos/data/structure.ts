@@ -171,6 +171,14 @@ export const CRI_RUBROS: CriRubro[] = [
   { code: 'D', label: 'Deudores Diversos', presupuestario: false },
 ];
 
+/**
+ * ORDEN INSTITUCIONAL de presentación de los rubros presupuestarios (validación DGI 2026-10-28, S-34):
+ * 1 → 9 y el rubro 0 (Ingresos derivados de Financiamientos) al final. Solo presentación: no cambia claves,
+ * el catálogo `CRI_RUBROS` ni la jerarquía ejecutiva (que ya termina en Financiamientos).
+ */
+export const institutionalRank = (code: string) => (code === '0' ? 10 : Number(code));
+export const byInstitutionalOrder = <T>(code: (x: T) => string) => (a: T, b: T) => institutionalRank(code(a)) - institutionalRank(code(b));
+
 /** Línea del comparativo equivalente a cada rubro CRI (el 8 es un grupo ejecutivo; 2, 3, 7 y 9 no tienen línea). */
 export const CRI_TO_LINE: Record<string, string> = { '0': 'r-0', '1': 'r-1', '4': 'r-4', '5': 'r-5', '6': 'r-6', '8': 'g-federales' };
 

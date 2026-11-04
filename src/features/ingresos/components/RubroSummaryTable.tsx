@@ -20,14 +20,23 @@ export interface RubroSummaryTableProps {
   firstHeader?: string;
   selected?: CellRef | null;
   onSelect: (cell: CellRef) => void;
+  /**
+   * comparativo = mismas columnas y orden que el Comparativo de ingresos (S-34): año anterior · estimado ·
+   * cifra del ejercicio · diferencia · % vs. año anterior. avance = tabla complementaria con los avances
+   * del periodo y anual de las mismas filas.
+   */
+  view?: 'comparativo' | 'avance';
 }
 
-/** Resumen por rubro: cifras del comparativo + avance del periodo y anual. La fila final es el total (Σ = total). */
-export function RubroSummaryTable({ lines, total, fiscalYear, moment, caption, linkFor, firstHeader = 'Rubro', selected, onSelect }: RubroSummaryTableProps) {
+type AmountColumn = 'priorYear' | 'estimated' | 'actual' | 'diffPrior' | 'pctPrior';
+
+/** Resumen por rubro: cifras del comparativo, o sus avances (`view`). La fila final es el total (Σ = total). */
+export function RubroSummaryTable({ lines, total, fiscalYear, moment, caption, linkFor, firstHeader = 'Rubro', selected, onSelect, view = 'comparativo' }: RubroSummaryTableProps) {
   const labels = columnLabels(fiscalYear, moment);
-  const cellBtn = (l: ResumenLine, column: 'actual' | 'estimated' | 'pctPrior', header: string) => !l.hasDetail ? (
+  const kindOf = (column: AmountColumn) => (column === 'pctPrior' ? 'pct' : 'amount');
+  const cellBtn = (l: ResumenLine, column: AmountColumn, header: string) => !l.hasDetail ? (
     // Sin línea en el comparativo (rubros sin datos, no presupuestarios): cifra sin panel de detalle.
-    <span className={l.row[column].value === null ? styles.mutedCell : undefined}>{formatCalc(l.row[column], column === 'pctPrior' ? 'pct' : 'amount')}</span>
+    <span className={l.row[column].value === null ? styles.mutedCell : undefined}>{formatCalc(l.row[column], kindOf(column))}</span>
   ) : (
     <DataTableCellButton
       muted={l.row[column].value === null}
@@ -35,29 +44,39 @@ export function RubroSummaryTable({ lines, total, fiscalYear, moment, caption, l
       context={`${header}, ${l.row.label}. Ver detalle`}
       onClick={() => onSelect({ lineId: l.row.lineId, column })}
     >
-      {formatCalc(l.row[column], column === 'pctPrior' ? 'pct' : 'amount')}
+      {formatCalc(l.row[column], kindOf(column))}
     </DataTableCellButton>
   );
   const pct = (c: ResumenLine['progressPeriod']) => (c.value === null ? formatCalc(c, 'pct') : `${formatCalc(c, 'pct')} %`);
 
-  const columns: DataTableColumn<ResumenLine>[] = [
-    {
-      id: 'label', header: firstHeader, rowHeader: true, minWidth: '260px',
-      cell: (l) => {
-        const link = l === total ? null : linkFor(l);
-        const mark = l !== total && isWithoutMovement(l.row, amountColumns(moment)) && <NoMovementMark />;
-        return link ? (
-          <>
-            <Button variant="text" size="small" trailingIcon="arrow_forward" href={link.href} className={styles.rowLink}>
-              {l.row.label}<span className="ds-visually-hidden">: {link.hint}</span>
-            </Button>
-            {mark}
-          </>
-        ) : <>{l.row.label}{mark}</>;
-      },
+  const amount = (id: AmountColumn, header: string, minWidth = '10rem'): DataTableColumn<ResumenLine> =>
+    ({ id, header, numeric: true, minWidth, cell: (l) => cellBtn(l, id, header) });
+  const labelColumn: DataTableColumn<ResumenLine> = {
+    id: 'label', header: firstHeader, rowHeader: true, minWidth: '260px',
+    cell: (l) => {
+      const link = l === total ? null : linkFor(l);
+      const mark = l !== total && isWithoutMovement(l.row, amountColumns(moment)) && <NoMovementMark />;
+      return link ? (
+        <>
+          <Button variant="text" size="small" trailingIcon="arrow_forward" href={link.href} className={styles.rowLink}>
+            {l.row.label}<span className="ds-visually-hidden">: {link.hint}</span>
+          </Button>
+          {mark}
+        </>
+      ) : <>{l.row.label}{mark}</>;
     },
-    { id: 'actual', header: labels.actual, numeric: true, minWidth: '10rem', cell: (l) => cellBtn(l, 'actual', labels.actual) },
-    { id: 'estimated', header: labels.estimated, numeric: true, minWidth: '10rem', cell: (l) => cellBtn(l, 'estimated', labels.estimated) },
+  };
+  // Secuencia del Comparativo de ingresos: el estimado antes que la cifra del ejercicio.
+  const comparativoColumns = [
+    labelColumn,
+    amount('priorYear', labels.priorYear),
+    amount('estimated', labels.estimated),
+    amount('actual', labels.actual),
+    amount('diffPrior', labels.diffPrior),
+    amount('pctPrior', `% vs. ${fiscalYear - 1}`, '6.5rem'),
+  ];
+  const avanceColumns: DataTableColumn<ResumenLine>[] = [
+    labelColumn,
     { id: 'progressPeriod', header: 'Avance del periodo', numeric: true, minWidth: '7rem', cell: (l) => pct(l.progressPeriod) },
     {
       id: 'progressAnnual', header: `Avance anual (LI ${fiscalYear})`, numeric: true, minWidth: '9rem',
@@ -70,8 +89,8 @@ export function RubroSummaryTable({ lines, total, fiscalYear, moment, caption, l
         </div>
       ),
     },
-    { id: 'pctPrior', header: `% vs. ${fiscalYear - 1}`, numeric: true, minWidth: '6.5rem', cell: (l) => cellBtn(l, 'pctPrior', `% vs. ${fiscalYear - 1}`) },
   ];
+  const columns = view === 'avance' ? avanceColumns : comparativoColumns;
 
   return (
     <DataTable

@@ -58,7 +58,7 @@ check('Aviso del momento: cifras de ejemplo, no provienen de Recaudado', await p
 check('Avance: pendiente de validación (sin porcentaje)', (await kpi(p, 'Avance')).trim() === 'Pendiente', await kpi(p, 'Avance'));
 const rubroHeaders = await p.getByRole('table', { name: /Resumen por rubro/ }).locator('thead').innerText();
 check('Tabla por rubro sin rótulos de Recaudado', !/recaud|REC\b/i.test(rubroHeaders), rubroHeaders.replace(/\s+/g, ' '));
-check('Resumen: fila total y descripción con el momento', await p.getByRole('rowheader', { name: 'Total de ingresos presupuestarios devengados' }).isVisible() && !/recaudación/i.test(await p.locator('main header').first().innerText()));
+check('Resumen: fila total y descripción con el momento', await p.getByRole('table', { name: /Resumen por rubro/ }).getByRole('rowheader', { name: 'Total de ingresos presupuestarios devengados' }).isVisible() && !/recaudación/i.test(await p.locator('main header').first().innerText()));
 check('Resumen textual de filtros con el momento', /Devengado/.test(await p.getByRole('group', { name: 'Filtros de consulta' }).locator('p').last().innerText()));
 check('Sin bloque de no presupuestarios (solo acompaña a Recaudado)', (await p.getByText(/Ingresos no presupuestarios ·/).count()) === 0);
 check('KPI Devengado ≠ KPI Recaudación (no se reutilizan cifras)', (await kpi(p, 'Devengado')) !== kpiRec, `${await kpi(p, 'Devengado')} vs ${kpiRec}`);

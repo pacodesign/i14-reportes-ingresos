@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Contrast, hexFromArgb } from '@material/material-color-utilities';
 import {
-  Alert, Badge, BentoGrid, Button, Card, Carousel, Checkbox, Chip, CircularProgress, DataTable, Dialog, Divider, FilterBar, Icon, IconButton,
+  Alert, Badge, BarChart, BentoGrid, Button, Card, Carousel, Checkbox, Chip, CircularProgress, DataTable, Dialog, Divider, FilterBar, Icon, IconButton,
   DataTableCellButton, FilterChipGroup, KpiTile, LinearProgress, MultiSelect, Radio, SegmentedButton, Select, SidePanel, Switch, Tabs, Tag, Text, TextField, Tile, Timeline, useTheme,
   type DataTableColumn, type TileSpan, type TypeScale,
 } from '@ds/index';
@@ -403,6 +403,28 @@ export function ComponentsSection() {
           <Select label="Ejercicio fiscal" defaultValue="2026" options={[{ value: '2026', label: '2026' }, { value: '2025', label: '2025' }]} />
           <SegmentedButton label="Vista" value={view} onChange={setView} options={[{ value: 'monthly', label: 'Mensual' }, { value: 'cumulative', label: 'Acumulado' }]} />
         </FilterBar>
+      </Section>
+
+      <Section title="BarChart" description="Barras horizontales sin librería: barras finas con base recta y extremo redondeado, valor en la punta con la abreviatura de la serie (identidad sin depender del color), leyenda con 2+ series. scale=row compara series dentro de cada fila; shared, una escala común. Cada fila es un enlace con nombre accesible completo.">
+        <BarChart
+          aria-label="Ejemplo de comparación por fila"
+          series={[{ id: 'a', label: 'Ley estimada 2026', tone: 'reference', abbr: 'LI' }, { id: 'b', label: 'Recaudado 2026', tone: 'focus', abbr: 'REC' }]}
+          rows={[
+            { id: 'r1', label: '1 · Impuestos', href: '/ui-kit', values: [1031.8, 1076.4], display: ['$1,031.8 M', '$1,076.4 M'], note: 'Avance 104.32 %' },
+            { id: 'r2', label: '4 · Derechos', href: '/ui-kit', values: [69.9, 68.8], display: ['$69.9 M', '$68.8 M'], note: 'Avance 98.37 %' },
+            { id: 'r3', label: '2 · Sin cifras', values: [null, null], display: ['Sin información', 'Sin información'] },
+          ]}
+          scale="row"
+          linkHint="ver el detalle"
+        />
+        <BarChart
+          aria-label="Ejemplo de distribución"
+          series={[{ id: 'b', label: 'Recaudado 2026', tone: 'focus', abbr: 'REC' }]}
+          rows={[
+            { id: 'd1', label: '1 · Impuestos', values: [1076.4], display: ['$1,076.4 M'], note: '6.24 % del total' },
+            { id: 'd2', label: '8 · Participaciones', values: [15112.6], display: ['$15,112.6 M'], note: '87.66 % del total' },
+          ]}
+        />
       </Section>
 
       <Section title="MultiSelect · FilterChipGroup" description="MultiSelect = lista desplegable de selección múltiple con la anatomía de Select: resumen visible (ninguno → texto vacío, 1–2 → nombres, 3+ → conteo), casillas en un Popover, «Elegir todos» y «Limpiar». Con allOption, la primera casilla es la opción explícita sin filtro («Todos los municipios»), que sustituye a «Elegir todos» y «Limpiar», y selectionNote explica qué representa la selección. FilterChipGroup = selección múltiple con chips de filtro (aria-pressed) dentro de un fieldset.">

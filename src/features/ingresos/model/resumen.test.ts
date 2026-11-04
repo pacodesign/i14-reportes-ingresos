@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dataset as ds } from '../data/dataset';
-import { geographies } from '../data/structure';
+import { CRI_RUBROS, geographies, rubroLines } from '../data/structure';
 import { toCents } from './calc';
 import { buildComparativo } from './comparativo';
+import { buildExploration } from './explorar';
 import { buildResumen } from './resumen';
+import { buildResumenCharts } from './resumenCharts';
 import type { ComparativoQuery } from './types';
 
 const q = (over: Partial<ComparativoQuery> = {}): ComparativoQuery => ({ fiscalYear: 2026, month: 7, viewMode: 'cumulative', ...over });
@@ -19,9 +21,9 @@ describe('resumen ejecutivo = mismas cifras que el comparativo', () => {
     });
   }
 
-  it('sin filtro, el desglose son los 10 rubros presupuestarios del CRI (0–9) y suma el total', () => {
+  it('sin filtro, el desglose son los 10 rubros presupuestarios del CRI en orden institucional (1–9 y 0 al final) y suma el total', () => {
     const r = buildResumen(ds, q());
-    expect(r.breakdown.map((b) => b.code)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    expect(r.breakdown.map((b) => b.code)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
     const sum = toCents(r.breakdown.reduce((a, b) => a + (b.row.actual.value ?? 0), 0));
     expect(sum).toBeCloseTo(r.total.row.actual.value!, 2);
   });
@@ -117,5 +119,32 @@ describe('avance (S-16)', () => {
     const t = buildResumen(ds, q({ geographyIds: [geographies[1].id] })).total;
     expect(t.progressPeriod.value).toBeNull();
     expect(t.progressAnnual).toEqual({ value: null, reason: 'no-aplica-municipio' });
+  });
+});
+
+describe('orden institucional de rubros (S-34)', () => {
+  const ORDER = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+  const rank = (code: string) => ORDER.indexOf(code);
+  // Sin retrocesos (8.1 y 8.2 comparten el rubro 8).
+  const ascending = (codes: string[]) => codes.every((c, i) => i === 0 || rank(codes[i - 1]) <= rank(c));
+  it('el catálogo CRI no cambia; solo el orden de presentación', () => {
+    expect(CRI_RUBROS.filter((r) => r.presupuestario).map((r) => r.code)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+  });
+  it('comparativo, exploración, filtro de rubro y gráficas terminan en el rubro 0', () => {
+    // Filas de rubro del comparativo: r-1, r-4, …, r-8.1, r-8.2, r-0 → clave del rubro.
+    const comp = buildComparativo(ds, q()).rows.filter((r) => r.kind === 'rubro').map((r) => r.lineId.slice(2).split('.')[0]);
+    expect(ascending(comp)).toBe(true);
+    expect(comp.at(-1)).toBe('0');
+    const root = buildExploration(ds, { ...q(), nodeId: null, breakdown: 'clasificacion' }).rows.map((r) => r.id);
+    expect(root).toEqual(['1', '4', '5', '6', '8', '0']);
+    expect(rubroLines().map((l) => l.id).at(-1)).toBe('r-0');
+    const charts = buildResumenCharts(buildResumen(ds, q()).total, buildResumen(ds, q()).breakdown);
+    expect(charts.distribution.lines.map((l) => l.line.code)).toEqual(['1', '4', '5', '6', '8', '0']);
+  });
+  it('reordenar no cambia totales ni cifras de cada rubro', () => {
+    const r = buildResumen(ds, q());
+    const comp = buildComparativo(ds, q());
+    expect(r.total.row.actual).toEqual(comp.rows[0].actual);
+    expect(r.breakdown.find((l) => l.code === '0')!.row.actual).toEqual(comp.rows.find((x) => x.lineId === 'r-0')!.actual);
   });
 });

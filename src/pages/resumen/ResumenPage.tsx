@@ -8,6 +8,7 @@ import { monthName, writeFilters, viewModeLabel } from '../../features/filters/m
 import { CifraDetailPanel } from '../../features/ingresos/components/CifraDetailPanel';
 import type { CellRef } from '../../features/ingresos/components/ComparativoTable';
 import { ConsultaNotices } from '../../features/ingresos/components/ConsultaNotices';
+import { ResumenCharts } from '../../features/ingresos/components/ResumenCharts';
 import { RubroSummaryTable } from '../../features/ingresos/components/RubroSummaryTable';
 import { HiddenRowsNotice, WithoutMovementSwitch } from '../../features/ingresos/components/WithoutMovement';
 import { visibleRows } from '../../features/ingresos/model/visibility';
@@ -131,6 +132,17 @@ export function ResumenPage() {
           action={detailBtn('pctPrior', `la comparación contra ${y - 1}`)}
         />
 
+        <ResumenCharts
+          total={total}
+          breakdown={resumen.breakdown}
+          fiscalYear={y}
+          moment={filters.moment}
+          scope={scope}
+          unit={rubroLabel ? 'concepto' : 'rubro'}
+          linkFor={linkFor}
+          partialThrough={comparativo.isPartial ? comparativo.revenueThroughMonth : null}
+        />
+
         <Tile
           span={12}
           title={`${breakdownTitle} · ${scope}`}
@@ -150,10 +162,35 @@ export function ResumenPage() {
             onSelect={setSelected}
           />
           <Text variant="body-small" color="on-surface-variant">
-            Indicadores en millones de pesos (redondeados); la cifra exacta está en el detalle y en el comparativo.{' '}
+            Mismas columnas y orden que el Comparativo de ingresos; los avances están en «Avance por rubro», abajo. Indicadores en millones de pesos (redondeados); la cifra exacta está en el detalle y en el comparativo.{' '}
+            {!isRecaudado && <>Cifras de <strong>{moment.label}</strong> de ejemplo. <strong>Pendiente</strong>: comparación cuyo significado para este momento no ha validado la DGI. <strong>No aplica</strong>: sin sentido para el momento elegido. </>}
+            <strong>0.00</strong>: cifra registrada en cero. <strong>Sin información</strong>: no hay registros en el periodo. <strong>Sin movimiento en el periodo</strong>: rubro cuyas cifras de importe son todas «Sin información» o cero. <strong>Periodo parcial</strong>: cobertura incompleta del intervalo solicitado. <strong>N/D</strong>: no determinable.
+          </Text>
+        </Tile>
+
+        {/* Complementa la tabla anterior (S-34): mismos rubros, orden, enlaces, filtros y filas visibles. */}
+        <Tile
+          span={12}
+          title={`Avance por ${rubroLabel ? 'concepto' : 'rubro'} · ${scope}`}
+          subtitle={`Avance del periodo y avance anual de cada fila de «${breakdownTitle}».`}
+          actions={<Tag label="Datos de demostración" icon="science" tone="warning" />}
+        >
+          <RubroSummaryTable
+            view="avance"
+            lines={breakdown.rows}
+            total={total}
+            fiscalYear={y}
+            moment={moment.id}
+            caption={`Avance por ${rubroLabel ? 'concepto' : 'rubro'}, ${scope}`}
+            linkFor={linkFor}
+            onSelect={setSelected}
+          />
+          <Text variant="body-small" color="on-surface-variant">
+            {breakdown.hidden > 0 && <>Se ocultan los mismos {breakdown.hidden} conceptos sin movimiento que en la tabla anterior. </>}
             {isRecaudado
               ? <><strong>Avance del periodo</strong> = recaudado ÷ Ley estimada del mismo periodo × 100. <strong>Avance anual</strong> = recaudado acumulado ÷ Ley estimada de enero a diciembre × 100. Fórmulas de demostración, no aprobadas por la DGI.</>
-              : <>Cifras de <strong>{moment.label}</strong> de ejemplo. <strong>Pendiente</strong>: comparación o avance cuyo significado para este momento no ha validado la DGI. <strong>No aplica</strong>: sin sentido para el momento elegido.</>} <strong>0.00</strong>: cifra registrada en cero. <strong>Sin información</strong>: no hay registros en el periodo. <strong>Sin movimiento en el periodo</strong>: rubro cuyas cifras de importe son todas «Sin información» o cero. <strong>Periodo parcial</strong>: cobertura incompleta del intervalo solicitado. <strong>N/D</strong>: no determinable.
+              : <><strong>Pendiente</strong> o <strong>No aplica</strong>: el avance de {moment.label} no está validado o no tiene sentido para este momento.</>}
+            {' '}<strong>N/D</strong>: no determinable (periodo parcial o base cero).
           </Text>
         </Tile>
 

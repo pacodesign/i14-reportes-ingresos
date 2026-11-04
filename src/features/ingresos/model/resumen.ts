@@ -1,4 +1,4 @@
-import { CRI_RUBROS, CRI_TO_LINE } from '../data/structure';
+import { byInstitutionalOrder, CRI_RUBROS, CRI_TO_LINE } from '../data/structure';
 import { na, ok, progressPct, sumCalcs, toCents } from './calc';
 import { buildComparativo, compareMeasures, findLine, hasGeographyFilter, resolveScope, type Measures } from './comparativo';
 import { momentOf } from './momentos';
@@ -82,7 +82,8 @@ export function buildResumen(ds: Dataset, q: ComparativoQuery): Resumen {
   }
 
   // Sin filtro: rubros presupuestarios del CRI en orden; los que no tienen línea en el comparativo → sin información.
-  const breakdown = CRI_RUBROS.filter((r) => r.presupuestario).map((r): ResumenLine => {
+  // Orden institucional (S-34): 1 → 9 y el 0 al final.
+  const breakdown = CRI_RUBROS.filter((r) => r.presupuestario).sort(byInstitutionalOrder((r) => r.code)).map((r): ResumenLine => {
     const label = `${r.code} · ${r.label}`;
     const line = CRI_TO_LINE[r.code] ? findLine(ds.structure, CRI_TO_LINE[r.code]) : undefined;
     if (line) return lineOf(line, label, r.code);

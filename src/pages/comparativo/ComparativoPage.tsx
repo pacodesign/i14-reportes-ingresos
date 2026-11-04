@@ -11,7 +11,8 @@ import { HiddenRowsNotice, WithoutMovementSwitch } from '../../features/ingresos
 import { visibleRows } from '../../features/ingresos/model/visibility';
 import { ComparativoTable, type CellRef } from '../../features/ingresos/components/ComparativoTable';
 import { useDataset } from '../../features/ingresos/DatasetProvider';
-import { downloadComparativoXlsx } from '../../features/ingresos/export/exportXlsx';
+import { downloadComparativoPdf } from '../../features/ingresos/export/exportPdf';
+import { downloadComparativoXlsx, type ExportContext } from '../../features/ingresos/export/exportXlsx';
 import { buildComparativo, DETAIL_LEVELS, findLine, reportTree, selectLevels, type DetailLevel } from '../../features/ingresos/model/comparativo';
 import type { ColumnId } from '../../features/ingresos/model/detail';
 import { nodeForLine } from '../../features/ingresos/model/explorar';
@@ -53,7 +54,7 @@ export function ComparativoPage() {
     }, 0);
     return () => clearTimeout(t);
   }, []);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null);
   const snackbar = useSnackbar();
 
   const query = useMemo(
@@ -85,21 +86,29 @@ export function ComparativoPage() {
   };
 
 
-  const exportXlsx = async () => {
-    setExporting(true);
+  // Un solo contexto para Excel y PDF (S-35): mismas filas, orden, filtros y aviso de filas ocultas.
+  const exportContext = (): ExportContext => ({
+    comparativo,
+    rows,
+    filters: [
+      `Rubro: ${rubroLabel ?? 'Todos'}`,
+      `Municipio: ${filters.geographyIds?.length ? `${filters.geographyIds.length > 1 ? 'suma de ' : ''}${listGeographies(filters.geographyIds, geographyOptions)} (sin lo que no tiene municipio asignado)` : 'Todos (incluye lo que no tiene municipio asignado)'}`,
+      `Nivel de detalle: ${levels.length ? levels.map((l) => LEVEL_LABEL[l]).join(', ') : 'solo total y grupos'}`,
+      `Conceptos sin movimiento: ${filters.hideWithoutMovement ? 'ocultos' : 'se muestran'}`,
+    ],
+    generatedAt: new Date(),
+    hiddenRows: visible.hidden,
+  });
+  const exportAs = async (format: 'xlsx' | 'pdf') => {
+    const name = format === 'xlsx' ? 'el Excel' : 'el PDF';
+    setExporting(format);
     try {
-      await downloadComparativoXlsx({
-        comparativo,
-        rows,
-        filters: [`Rubro: ${rubroLabel ?? 'Todos'}`, `Municipio: ${filters.geographyIds?.length ? `${filters.geographyIds.length > 1 ? 'suma de ' : ''}${listGeographies(filters.geographyIds, geographyOptions)} (sin lo que no tiene municipio asignado)` : 'Todos (incluye lo que no tiene municipio asignado)'}`, `Nivel de detalle: ${levels.length ? levels.map((l) => LEVEL_LABEL[l]).join(', ') : 'solo total y grupos'}`],
-        generatedAt: new Date(),
-        hiddenRows: visible.hidden,
-      });
-      snackbar('Se descargó el Excel con las cifras de demostración que ves en pantalla.');
+      await (format === 'xlsx' ? downloadComparativoXlsx : downloadComparativoPdf)(exportContext());
+      snackbar(`Se descargó ${name} con las cifras de demostración que ves en pantalla.`);
     } catch {
-      snackbar('No se pudo generar el Excel. Inténtalo de nuevo.');
+      snackbar(`No se pudo generar ${name}. Inténtalo de nuevo.`);
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -111,7 +120,12 @@ export function ComparativoPage() {
           <FilterBar
             aria-label="Opciones del comparativo"
             summary={`${viewModeLabel(view)}: ${describeScope(query)}. Selecciona cualquier cifra para ver su detalle.`}
-            actions={<Button icon="download" onClick={exportXlsx} disabled={exporting}>{exporting ? 'Generando…' : 'Exportar a Excel'}</Button>}
+            actions={
+              <>
+                <Button icon="download" onClick={() => exportAs('xlsx')} disabled={exporting !== null}>{exporting === 'xlsx' ? 'Generando…' : 'Exportar a Excel'}</Button>
+                <Button variant="outlined" icon="picture_as_pdf" onClick={() => exportAs('pdf')} disabled={exporting !== null}>{exporting === 'pdf' ? 'Generando…' : 'Exportar a PDF'}</Button>
+              </>
+            }
           >
             <FilterChipGroup
               label="Nivel de detalle"

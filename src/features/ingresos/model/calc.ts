@@ -42,6 +42,9 @@ export function progressPct(a: Calc, b: Calc): Calc {
   return ok((a.value / b.value) * 100);
 }
 
+/** Participación de una parte en el total: parte / total × 100. Total 0 → N/D (S-33, demostrativa). */
+export const sharePct = (part: Calc, total: Calc): Calc => progressPct(part, total);
+
 /**
  * Meses del periodo: mensual = el mes; acumulado = enero → mes; rango = mes inicial → mes final, del
  * mismo ejercicio. Suma simple de meses: supuesto demostrativo, no regla de acumulación de la DGI (S-30).

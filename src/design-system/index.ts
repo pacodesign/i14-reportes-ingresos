@@ -43,6 +43,7 @@ export { Timeline, type TimelineItem } from './components/Timeline/Timeline';
 // Consulta de datos (I-14)
 export { DataTable, DataTableCellButton, type DataTableProps, type DataTableColumn, type DataTableRowKind, type DataTableCellButtonProps } from './components/DataTable/DataTable';
 export { KpiTile, type KpiTileProps } from './components/KpiTile/KpiTile';
+export { BarChart, type BarChartProps, type BarChartRow, type BarChartSeries } from './components/BarChart/BarChart';
 export { SidePanel, type SidePanelProps } from './components/SidePanel/SidePanel';
 export { FilterBar, type FilterBarProps } from './components/FilterBar/FilterBar';
 export { SegmentedButton, type SegmentedButtonProps, type SegmentedOption } from './components/SegmentedButton/SegmentedButton';

@@ -98,10 +98,15 @@ export async function downloadComparativoXlsx(ctx: ExportContext) {
   const wb = await buildWorkbook(ExcelJS, t);
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  saveBlob(blob, `I14_comparativo_${t.sheetName.replace(/\s+/g, '_')}.xlsx`);
+}
+
+/** Descarga un archivo generado en el navegador (Excel y PDF). */
+export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `I14_comparativo_${t.sheetName.replace(/\s+/g, '_')}.xlsx`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
